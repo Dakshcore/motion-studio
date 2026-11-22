@@ -1,5 +1,5 @@
 {
-  "status": "fixes-requested",
+  "status": "in-review",
   "notes": [
     {
       "id": "note-mwrbyvrh00",
@@ -53,13 +53,17 @@
     {
       "ts": "2026-11-22T04:44:10.163Z",
       "action": "fixes-requested"
+    },
+    {
+      "ts": "2026-11-22T04:45:02.739Z",
+      "action": "in-review"
     }
   ],
   "fixJobs": [
     {
       "id": "fix-mwrcr2nnby",
       "ts": "2026-11-22T04:44:10.163Z",
-      "state": "running",
+      "state": "done",
       "flagged": [
         "brief",
         "page",
