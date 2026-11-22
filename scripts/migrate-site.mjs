@@ -65,8 +65,8 @@ if (!layout) {
     } else {
       add(
         oldRobots !== -1
-          ? `app/layout.tsx: import the config and replace the fixed line \`${lines[oldRobots].trim()}\` with one that reads it`
-          : "app/layout.tsx: import the config and add a robots line that reads it",
+          ? `change app/layout.tsx: import the config and replace the fixed line \`${lines[oldRobots].trim()}\` with one that reads it`
+          : "change app/layout.tsx: import the config and add a robots line that reads it",
         () => {
           const next = [...lines];
           if (oldRobots !== -1) next.splice(oldRobots, 1, ...ROBOTS.split("\n"));
