@@ -15,11 +15,14 @@ A private workspace for building motion-heavy client sites. Nothing here is publ
 - `npm run new-site -- <name>`: make `sites/<name>`.
 - `npm run dev -w sites/<name>`: run a site.
 - `npm run sync-blocks -- <name>`: replace a site's `motion/` with the studio's. This overwrites edits made in the site.
-- `npm run build:stop [-- <name>]`: stop a running auto-build.
+- `npm run build:stop [-- <name>]`: stop the running job and cancel the queued ones (of one site, or of all).
 - `npm run qa -- <name>`: build the site, run the QA gate (desktop and iPhone 13, motion on and reduced), write `sites/<name>/.studio-build/qa/`.
 - `npm run placeholders -- <name> [--resolve <id>]`: list or close entries in `sites/<name>/placeholders.json`.
 - `npm run publish -- <name> --confirm`: the only way a site goes public. Add `--dry-run` to check without deploying.
 - `npm run review -- <command> <name>`: the review desk as a command (`state`, `note-add`, `note-resolve`, `placeholder-resolve`, `approve`, `request-fixes`). The page `http://localhost:3300/review/<name>` calls the same script.
+- `npm run migrate -- <name> [--dry-run]`: give a site made before the publish gate its `site.config.json`, `placeholders.json`, `review.json` and the layout and robots wiring. It never changes page content.
+- `npm run content-request -- <name>`: write `sites/<name>/.studio-build/content-request/content-request.html`, one offline file to send to the client. It lists every open placeholder and saves `answers.json`.
+- `npm run content-import -- <name> <answers.json>`: check the answers and add them to `brief.md` and the review notes. It does not edit the site source. A fix pass does.
 
 ## Safety rules (Phase 1)
 
@@ -36,8 +39,15 @@ A private workspace for building motion-heavy client sites. Nothing here is publ
 - Approve needs a passing QA report, no open placeholder and no open note. Publish also needs the status `approved`.
 - Request Fixes writes `.studio-build/fix-brief.md` (failing QA items, open placeholders, open notes) and starts a fix pass: `build-runner.mjs <name> --fix <jobId>`. Same locks and hooks as a build, with the smaller `fix` limits in `studio/build-config.json`. It commits "pre-fix" and "post-fix" snapshots, runs the QA gate again, appends to `.studio-build/history.json`, and writes `.studio-build/scope-report.json`.
 - The scope report is advice. It warns when a fix changed something outside the flagged blocks. It does not block anything.
-- One job (build or fix) runs at a time across all sites: `studio/.worker-lock.json`. A second job waits.
+- One job (build or fix) runs at a time across all sites, in order. The queue is `studio/queue.json` (see Phase 3).
 - A site without `site.config.json` (made before the publish gate) is read-only on the review page.
+
+## Content, queue and scope check (Phase 3)
+
+- Client content comes in through `content-request` and `content-import` only. The import refuses unknown ids, empty answers and a file for another site. Imported text lands in `brief.md` under "Client answers" and as one review note per answer. A placeholder entry then carries `source: { file, importedAt }`.
+- `studio/queue.json` holds the jobs: `{ id, site, kind, state, queuedAt, startedAt, finishedAt }`. States: queued, running, done, failed, failed-budget, stopped, cancelled. `scripts/queue.mjs` owns the file. A queued job needs no process, so it survives a restart. A job left "running" with a dead process is marked "stopped" at the next read, and the next job starts. The studio home page shows the queue.
+- The scope report has two halves, both advice. Source: each changed line is given to the JSX element of its block, read with the TypeScript compiler, as a path (`Outer > Inner`). Visual: `scripts/visual-diff.mjs` compares each block's box in the QA screenshots from before the fix (`.studio-build/qa-pre`) and after it. Limits are the `scope` key of `studio/build-config.json`: `visualThreshold`, `pixelTolerance`, `movePx`, `animatedBlocks`.
+- A block that draws on a canvas or plays video must be listed in `scope.animatedBlocks`, or every fix will warn about it.
 
 ## How a site gets made
 

@@ -35,5 +35,10 @@ Sentence: A test fixture studio that makes slow hand-bound notebooks.
 - Launch date: not set
 
 ## Open items
-- A line that reads [CLIENT: ...] is a fact the client has not given yet. It is listed in placeholders.json. Do not fill it with a guess.
-- Nothing is built yet. Build from this brief, then list what is still a placeholder here.
+- Contact address: `app/page.tsx` carries `[CLIENT: contact address for the site]` in the closing section. Listed in `placeholders.json` as `brief-contact`.
+- Typeface: not given in the brief. Chose Fraunces (display) with Archivo (body) for the "calm, tactile" feeling — a warm serif against a plain grotesque. Owner should confirm or swap.
+- Sites they like / what they don't want: not given, so there was nothing to check the direction against. Worth asking for before a fix pass.
+- Blocks and supporting motion: not specified, so picked to fit — ShaderFill (grain), LineReveal, ClipReveal, DrawPath (the signature thread), PinScrub, ScrambleText, Magnetic.
+- Domain, Vercel ownership, launch date: not set. Not needed until publish.
+- No photos or video were supplied, so no image-only blocks (VideoHero, VideoScrub, Tilt, HorizontalTrack with photos) were used. The "Materials" panel uses text in place of a photo.
+- Motion was not checked in a browser — this build ran without one. Check motion on and with reduced motion before approving.
