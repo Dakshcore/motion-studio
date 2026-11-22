@@ -1,0 +1,35 @@
+{
+  "status": "fixes-requested",
+  "notes": [
+    {
+      "id": "note-mwrvng5pzv",
+      "pass": "desktop-motion",
+      "x": 50,
+      "y": 93,
+      "text": "Stub case css-move: change the button words.",
+      "block": "Magnetic",
+      "resolved": false
+    }
+  ],
+  "approvals": [
+    {
+      "ts": "2026-11-22T13:30:44.861Z",
+      "action": "in-review"
+    },
+    {
+      "ts": "2026-11-22T13:33:14.680Z",
+      "action": "fixes-requested"
+    }
+  ],
+  "fixJobs": [
+    {
+      "id": "fix-mwrvngvs18",
+      "ts": "2026-11-22T13:33:14.680Z",
+      "state": "running",
+      "flagged": [
+        "Magnetic"
+      ],
+      "queueId": "job-mwrvnhjfj6"
+    }
+  ]
+}
