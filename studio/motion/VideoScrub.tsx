@@ -69,6 +69,7 @@ export function VideoScrub({ src, poster, length = 3, children, className = "" }
   return (
     <section
       ref={ref}
+      data-block="VideoScrub"
       className={`relative ${className}`}
       style={{ height: reduced ? "100svh" : `${(length + 1) * 100}svh`, ["--p" as string]: 0 }}
     >

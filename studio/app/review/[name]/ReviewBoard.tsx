@@ -1,0 +1,409 @@
+"use client";
+
+import { useEffect, useState, useTransition, type MouseEvent } from "react";
+import { useRouter } from "next/navigation";
+import { addNote, approve, requestFixes, resolveNote, resolvePlaceholder } from "./actions";
+import type { BlockBox, ReviewState } from "../review";
+
+const PASS_NAMES: Record<string, string> = {
+  "desktop-motion": "Desktop, motion on",
+  "desktop-reduce": "Desktop, reduced motion",
+  "iphone13-motion": "iPhone 13, motion on",
+  "iphone13-reduce": "iPhone 13, reduced motion",
+};
+
+const STATUS_STYLE: Record<string, string> = {
+  draft: "border-line text-muted",
+  "in-review": "border-ink text-ink",
+  "fixes-requested": "border-accent text-accent",
+  approved: "border-[#7bd88f] text-[#7bd88f]",
+  published: "border-[#7bd88f] bg-[#7bd88f] text-ground",
+};
+
+const button = "border border-line px-4 py-2 font-mono text-[12px] tracking-[0.06em] uppercase hover:border-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line";
+const when = (iso?: string) => (iso ? iso.replace("T", " ").slice(0, 16) : "");
+const money = (n: number) => `$${n.toFixed(4)}`;
+
+/* The innermost block under a point of the screenshot, or "". */
+function blockAt(boxes: BlockBox[] | undefined, x: number, y: number) {
+  const hits = (boxes ?? []).filter((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+  hits.sort((a, b) => a.w * a.h - b.w * b.h);
+  return hits[0]?.block ?? "";
+}
+
+function Tag({ ok, children }: { ok: boolean; children: React.ReactNode }) {
+  return (
+    <span className={`inline-block border px-2 py-0.5 font-mono text-[11px] tracking-[0.06em] uppercase ${ok ? "border-[#7bd88f] text-[#7bd88f]" : "border-accent text-accent"}`}>
+      {children}
+    </span>
+  );
+}
+
+function Section({ title, count, children }: { title: string; count?: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-x-10 border-t border-line py-10 md:grid-cols-12">
+      <div className="md:col-span-3">
+        <h2 className="label">{title}</h2>
+        {count ? <p className="mt-1 font-mono text-[13px] text-muted">{count}</p> : null}
+      </div>
+      <div className="mt-5 min-w-0 md:col-span-9 md:mt-0">{children}</div>
+    </section>
+  );
+}
+
+export function ReviewBoard({ state }: { state: ReviewState }) {
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  const [error, setError] = useState("");
+  const passes = state.qa?.passes ?? [];
+  const [passId, setPassId] = useState(passes[0]?.id ?? "");
+  const [draft, setDraft] = useState<{ pass: string; x: number; y: number; text: string; block: string } | null>(null);
+
+  const { name, review, gates, readOnly, jobRunning } = state;
+  const current = passes.find((p) => p.id === passId) ?? passes[0];
+  const stamp = encodeURIComponent(state.qa?.checked ?? "");
+  const shot = (file: string) => `/new/shot?name=${name}&file=${file}&v=${stamp}`;
+  const openNotes = review.notes.filter((n) => !n.resolved);
+  const canAsk = !readOnly && !jobRunning && (state.problems.length > 0 || gates.openPlaceholders > 0 || openNotes.length > 0);
+
+  // While a build or a fix runs, read the state again every few seconds.
+  useEffect(() => {
+    if (!jobRunning) return;
+    const timer = setInterval(() => router.refresh(), 3000);
+    return () => clearInterval(timer);
+  }, [jobRunning, router]);
+
+  const act = (run: () => Promise<string>, after?: () => void) =>
+    start(async () => {
+      const problem = await run();
+      setError(problem);
+      if (!problem) after?.();
+      router.refresh();
+    });
+
+  const pin = (event: MouseEvent<HTMLDivElement>) => {
+    if (readOnly || !current) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = Math.round(((event.clientX - box.left) / box.width) * 10000) / 100;
+    const y = Math.round(((event.clientY - box.top) / box.height) * 10000) / 100;
+    const guess = blockAt(current.blocks, x, y);
+    setDraft({ pass: current.id, x, y, text: "", block: state.blocksUsed.includes(guess) ? guess : "" });
+  };
+
+  return (
+    <div>
+      {/* ---------------------------------------------------------- status and the two actions */}
+      <section className="grid gap-x-10 border-t border-line py-10 md:grid-cols-12">
+        <div className="md:col-span-3">
+          <h2 className="label">Status</h2>
+          <p className={`mt-3 inline-block border px-3 py-1.5 font-mono text-[13px] tracking-[0.06em] uppercase ${STATUS_STYLE[review.status] ?? ""}`} data-status={review.status}>
+            {review.status}
+          </p>
+          {readOnly ? <p className="mt-3 text-[14px] leading-[1.45] text-muted">Read-only. This site was made before the review system.</p> : null}
+        </div>
+        <div className="mt-5 md:col-span-9 md:mt-0">
+          {jobRunning && state.job ? (
+            <p className="mb-5 border border-accent px-4 py-3 text-[15px] leading-[1.45]" data-job="running">
+              A {state.job.kind === "fix" ? "fix pass" : "build"} is running ({state.job.phase}). Turn {state.job.turns}
+              {state.job.limits ? ` of ${state.job.limits.maxTurns}` : ""}, {money(state.job.cost)}. {state.job.last}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-3">
+            <button type="button" className={`${button} ${gates.canApprove && !jobRunning ? "border-[#7bd88f] text-[#7bd88f]" : ""}`} disabled={!gates.canApprove || jobRunning || busy || review.status === "approved"} onClick={() => act(() => approve(name))} data-action="approve">
+              {review.status === "approved" ? "Approved" : "Approve"}
+            </button>
+            <button type="button" className={button} disabled={!canAsk || busy} onClick={() => act(() => requestFixes(name))} data-action="request-fixes">
+              Request fixes
+            </button>
+          </div>
+          {gates.reasons.length ? (
+            <ul className="mt-4 text-[15px] leading-[1.5] text-muted" data-approve-reasons>
+              {gates.reasons.map((r) => (
+                <li key={r}>Approve is off: {r}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-4 text-[15px] text-muted">QA passes, no open placeholder, no open note.</p>
+          )}
+          {error ? (
+            <p className="mt-4 border border-accent px-4 py-3 text-[15px] text-accent" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {review.approvals.length ? (
+            <p className="mt-4 font-mono text-[12px] text-muted">
+              {review.approvals
+                .slice(-4)
+                .map((a) => `${a.action} ${when(a.ts)}`)
+                .join("  /  ")}
+            </p>
+          ) : null}
+        </div>
+      </section>
+
+      {/* ---------------------------------------------------------- screenshots and notes */}
+      <Section title="QA screenshots" count={state.qa ? (state.qa.pass ? "QA passed" : "QA failed") : "No QA report"}>
+        {state.qa?.error ? <p className="mb-4 text-[15px] text-accent">{state.qa.error}</p> : null}
+        {passes.length === 0 ? (
+          <p className="text-[15px] text-muted">There are no screenshots yet. Run npm run qa for this site.</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {passes.map((p) => (
+                <button key={p.id} type="button" onClick={() => (setPassId(p.id), setDraft(null))} className={`border p-2 text-left ${p.id === current?.id ? "border-ink" : "border-line hover:border-muted"}`} data-pass={p.id}>
+                  <span className="mb-2 flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] text-muted">{PASS_NAMES[p.id] ?? p.id}</span>
+                    <Tag ok={p.pass}>{p.pass ? "pass" : "fail"}</Tag>
+                  </span>
+                  <span className="relative block h-40 overflow-hidden bg-black">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={shot(p.screenshot)} alt={`${PASS_NAMES[p.id] ?? p.id} screenshot`} className="w-full" loading="lazy" />
+                  </span>
+                  <span className="mt-2 block font-mono text-[11px] text-muted">
+                    {review.notes.filter((n) => n.pass === p.id && !n.resolved).length} open note(s)
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {current ? (
+              <div className="mt-8">
+                <p className="mb-3 text-[15px] text-muted">
+                  {PASS_NAMES[current.id] ?? current.id}. {readOnly ? "Notes are off for this site." : "Click the screenshot to pin a note."}
+                </p>
+                <div className={`relative mx-auto ${current.id.startsWith("iphone") ? "max-w-[390px]" : "max-w-[1100px]"}`}>
+                  <div className={readOnly ? "" : "cursor-crosshair"} onClick={pin} data-shot={current.id}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={shot(current.screenshot)} alt={`${PASS_NAMES[current.id] ?? current.id} full page`} className="block w-full border border-line" />
+                  </div>
+                  {review.notes
+                    .filter((n) => n.pass === current.id)
+                    .map((n, i) => (
+                      <span
+                        key={n.id}
+                        title={n.text}
+                        data-pin={n.id}
+                        className={`pointer-events-none absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full font-mono text-[11px] font-bold ${n.resolved ? "bg-[#7bd88f] text-ground" : "bg-accent text-ground"}`}
+                        style={{ left: `${n.x}%`, top: `${n.y}%` }}
+                      >
+                        {i + 1}
+                      </span>
+                    ))}
+                  {draft && draft.pass === current.id ? (
+                    <>
+                      <span className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink bg-accent" style={{ left: `${draft.x}%`, top: `${draft.y}%` }} />
+                      <form
+                        className="absolute z-10 w-[min(20rem,90%)] border border-ink bg-ground p-3"
+                        style={{ left: `${Math.min(draft.x, 60)}%`, top: `calc(${draft.y}% + 18px)` }}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          act(() => addNote(name, draft), () => setDraft(null));
+                        }}
+                        data-note-form
+                      >
+                        <label className="label mb-1 block" htmlFor="note-text">
+                          Note at {draft.x}%, {draft.y}%
+                        </label>
+                        <textarea id="note-text" required maxLength={500} rows={3} autoFocus value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} className="w-full border border-line bg-transparent px-2 py-1.5 text-[15px]" />
+                        <label className="label mt-2 mb-1 block" htmlFor="note-block">
+                          Block (optional)
+                        </label>
+                        <select id="note-block" value={draft.block} onChange={(e) => setDraft({ ...draft, block: e.target.value })} className="w-full border border-line bg-ground px-2 py-1.5 text-[15px]">
+                          <option value="">No block</option>
+                          {state.blocksUsed.map((b) => (
+                            <option key={b} value={b}>
+                              {b}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="mt-3 flex gap-2">
+                          <button type="submit" className={button} disabled={busy || !draft.text.trim()}>
+                            Save note
+                          </button>
+                          <button type="button" className={button} onClick={() => setDraft(null)}>
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+          </>
+        )}
+      </Section>
+
+      <Section title="Notes" count={`${openNotes.length} open of ${review.notes.length}`}>
+        {review.notes.length === 0 ? (
+          <p className="text-[15px] text-muted">No notes.</p>
+        ) : (
+          <ul data-notes>
+            {review.notes.map((n) => (
+              <li key={n.id} className="grid items-baseline gap-x-6 gap-y-1 border-b border-line py-3 md:grid-cols-[1fr_auto]">
+                <span className={`text-[16px] leading-[1.45] ${n.resolved ? "text-muted line-through" : ""}`}>
+                  {n.text}
+                  <span className="mt-1 block font-mono text-[12px] text-muted no-underline">
+                    {PASS_NAMES[n.pass] ?? n.pass} at {n.x}%, {n.y}% / block: {n.block || "none"}
+                  </span>
+                </span>
+                {n.resolved ? (
+                  <Tag ok>resolved</Tag>
+                ) : (
+                  <button type="button" className={button} disabled={busy || readOnly} onClick={() => act(() => resolveNote(name, n.id))}>
+                    Mark resolved
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      {/* ---------------------------------------------------------- QA problems */}
+      <Section title="QA problems" count={`${state.problems.length}`}>
+        {state.problems.length === 0 ? (
+          <p className="text-[15px] text-muted">None in the latest report.</p>
+        ) : (
+          <ul data-problems>
+            {state.problems.map((p, i) => (
+              <li key={i} className="grid items-baseline gap-x-6 border-b border-line py-3 md:grid-cols-[14rem_1fr]">
+                <span className="font-mono text-[12px] text-muted">
+                  {PASS_NAMES[p.pass] ?? p.pass}
+                  <span className="mt-1 block text-accent" data-problem-block>
+                    block: {p.block}
+                  </span>
+                </span>
+                <span className="text-[15px] leading-[1.45] break-words">{p.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      {/* ---------------------------------------------------------- placeholders */}
+      <Section title="Placeholders" count={`${gates.openPlaceholders} open of ${state.placeholders.length}`}>
+        {state.placeholders.length === 0 ? (
+          <p className="text-[15px] text-muted">No placeholders listed.</p>
+        ) : (
+          <ul data-placeholders>
+            {state.placeholders.map((e) => {
+              const done = e.status === "resolved";
+              const marker = e.id.startsWith("copy-");
+              return (
+                <li key={e.id} className="grid items-baseline gap-x-6 gap-y-1 border-b border-line py-3 md:grid-cols-[1fr_auto]">
+                  <span className={`text-[16px] leading-[1.45] ${done ? "text-muted" : ""}`}>
+                    {e.need}
+                    <span className="mt-1 block font-mono text-[12px] text-muted">
+                      {e.id} / block: {e.block}
+                      {done && e.resolvedBy ? ` / resolved by ${e.resolvedBy}, ${when(e.resolvedAt)}` : ""}
+                      {done && !e.resolvedBy && marker ? " / marker gone from the source" : ""}
+                    </span>
+                  </span>
+                  {done ? (
+                    <Tag ok>resolved</Tag>
+                  ) : marker ? (
+                    <span className="font-mono text-[12px] text-muted">closes when the marker leaves the page</span>
+                  ) : (
+                    <button type="button" className={button} disabled={busy || readOnly} onClick={() => act(() => resolvePlaceholder(name, e.id))}>
+                      Mark resolved
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Section>
+
+      {/* ---------------------------------------------------------- scope of the last fix */}
+      {state.scope ? (
+        <Section title="Last fix: scope" count={state.scope.warning ? `${state.scope.outside.length} outside` : "inside the flagged blocks"}>
+          {state.scope.warning ? (
+            <p className="mb-4 border border-accent px-4 py-3 text-[15px] leading-[1.45] text-accent" data-scope-warning>
+              Warning: the fix changed something outside the flagged blocks ({state.scope.flagged.join(", ") || "none"}). Check these before you approve.
+            </p>
+          ) : (
+            <p className="mb-4 text-[15px] text-muted">Every change sits in a flagged block ({state.scope.flagged.join(", ") || "none"}).</p>
+          )}
+          <ul>
+            {state.scope.changes.map((c, i) => (
+              <li key={i} className="grid items-baseline gap-x-6 border-b border-line py-2 font-mono text-[13px] md:grid-cols-[1fr_auto]">
+                <span className="break-all">
+                  {c.file}
+                  {c.lines ? `:${c.lines}` : ""} <span className="text-muted">/ {c.block}</span>
+                </span>
+                <Tag ok={c.inScope}>{c.inScope ? "in scope" : "outside"}</Tag>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 max-w-[70ch] text-[13px] leading-[1.5] text-muted">{state.scope.limits}</p>
+        </Section>
+      ) : null}
+
+      {/* ---------------------------------------------------------- history and cost */}
+      <Section title="Build history" count={`Total ${money(state.totalCost)}`}>
+        {state.history.length === 0 ? (
+          <p className="text-[15px] text-muted">No recorded runs.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-left font-mono text-[13px]" data-history>
+              <thead className="text-muted">
+                <tr>
+                  {["Finished", "Kind", "State", "Turns", "Seconds", "QA", "Cost"].map((h) => (
+                    <th key={h} className="border-b border-line py-2 pr-4 font-normal">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {state.history.map((r, i) => (
+                  <tr key={i}>
+                    <td className="border-b border-line py-2 pr-4">{when(r.finished)}</td>
+                    <td className="border-b border-line py-2 pr-4">{r.kind ?? "build"}</td>
+                    <td className="border-b border-line py-2 pr-4">{r.state}</td>
+                    <td className="border-b border-line py-2 pr-4">{r.turns}</td>
+                    <td className="border-b border-line py-2 pr-4">{r.duration}</td>
+                    <td className="border-b border-line py-2 pr-4">{r.qaPass === null ? "not run" : r.qaPass ? "pass" : "fail"}</td>
+                    <td className="border-b border-line py-2 pr-4" data-cost={r.cost}>
+                      {money(r.cost ?? 0)}
+                    </td>
+                  </tr>
+                ))}
+                <tr>
+                  <td colSpan={6} className="py-2 pr-4 text-muted">
+                    Total
+                  </td>
+                  <td className="py-2 pr-4" data-total-cost={state.totalCost}>
+                    {money(state.totalCost)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
+
+      {/* ---------------------------------------------------------- diff */}
+      <Section title="Changes since the pre-build snapshot" count={state.diff.base ? state.diff.base.slice(0, 7) : ""}>
+        {state.diff.error ? (
+          <p className="text-[15px] text-muted">{state.diff.error}</p>
+        ) : state.diff.files.length === 0 ? (
+          <p className="text-[15px] text-muted">No file differs from the snapshot.</p>
+        ) : (
+          <ul className="font-mono text-[13px]" data-diff>
+            {state.diff.files.map((f) => (
+              <li key={f.file} className="grid gap-x-6 border-b border-line py-1.5 md:grid-cols-[1fr_auto]">
+                <span className="break-all">{f.file}</span>
+                <span>
+                  <span className="text-[#7bd88f]">+{f.added}</span> <span className="text-accent">-{f.removed}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </div>
+  );
+}

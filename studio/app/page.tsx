@@ -107,6 +107,9 @@ export default function Home() {
                   <span className="wide text-[1.6rem] leading-tight">{s.name}</span>
                   <span className="text-[17px] leading-[1.45] text-muted">{s.brief ?? "brief.md is not filled in yet."}</span>
                   <span className="font-mono text-[13px] text-muted">
+                    <Link href={`/review/${s.name}`} className="mr-4 underline hover:text-ink">
+                      review
+                    </Link>
                     {s.port ? (
                       <a href={`http://localhost:${s.port}`} className="underline hover:text-ink">
                         localhost:{s.port}

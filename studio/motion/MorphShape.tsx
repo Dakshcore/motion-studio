@@ -55,7 +55,7 @@ export function MorphShape({
   );
 
   return (
-    <div ref={ref} className={className}>
+    <div ref={ref} data-block="MorphShape" className={className}>
       <svg
         viewBox={viewBox}
         className="block h-full w-full overflow-visible"

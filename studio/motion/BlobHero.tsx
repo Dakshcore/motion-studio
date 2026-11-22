@@ -187,7 +187,7 @@ export function BlobHero({
   }, []);
 
   return (
-    <div ref={wrap} className={className} aria-hidden="true">
+    <div ref={wrap} data-block="BlobHero" className={className} aria-hidden="true">
       <Canvas
         dpr={lite ? [1, 1.25] : [1, 1.75]}
         camera={{ position: [0, 0, 5], fov: 38 }}

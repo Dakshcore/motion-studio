@@ -2,5 +2,10 @@
   "model": "sonnet",
   "maxTurns": 90,
   "maxCostUsd": 4,
-  "maxMinutes": 15
+  "maxMinutes": 15,
+  "fix": {
+    "maxTurns": 40,
+    "maxCostUsd": 2,
+    "maxMinutes": 8
+  }
 }

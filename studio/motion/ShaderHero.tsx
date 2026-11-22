@@ -150,7 +150,7 @@ export function ShaderHero({
   }, []);
 
   return (
-    <div ref={wrap} className={className} aria-hidden="true">
+    <div ref={wrap} data-block="ShaderHero" className={className} aria-hidden="true">
       <Canvas
         dpr={[1, 1.5]}
         gl={{ antialias: false, powerPreference: "high-performance" }}

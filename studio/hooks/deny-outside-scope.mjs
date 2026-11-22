@@ -11,7 +11,7 @@ import path from "node:path";
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 // Inside the site folder, but not the build's to change: its own log and status, and the
 // switch that lets search engines in.
-const PROTECTED = [".studio-build", "site.config.json"];
+const PROTECTED = [".studio-build", "site.config.json", "review.json", "placeholders.json"];
 
 const deny = (reason) => {
   process.stderr.write(`Blocked by the studio build lock: ${reason}\n`);

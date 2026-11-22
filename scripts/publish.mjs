@@ -8,6 +8,7 @@
 //      site's source has not changed since.
 //   3. placeholders.json exists, every entry is "resolved", and no [CLIENT: ...] marker is
 //      left in the source.
+//   4. review.json says "approved", with the time of the approval.
 // Only then does it set "indexable" in site.config.json and run the Vercel deploy from the
 // site's folder. If the deploy fails, the site is hidden from search engines again.
 import fs from "node:fs";
@@ -15,6 +16,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { buildDir, readJson, siteDir, validName, writeJson } from "./lib.mjs";
 import { syncPlaceholders } from "./placeholders.mjs";
+import { readReview, setStatus } from "./review-lib.mjs";
 
 const args = process.argv.slice(2);
 const name = args.find((a) => !a.startsWith("--"));
@@ -80,6 +82,13 @@ if (!fs.existsSync(path.join(dir, "placeholders.json"))) {
   }
 }
 
+// 4. Approval in the review dashboard, with the time it was given.
+const review = readReview(name);
+const approval = [...review.approvals].reverse().find((a) => a.action === "approved");
+if (review.status !== "approved" || !approval?.ts) {
+  reasons.push(`The site is not approved (status: ${review.status}). Approve it at http://localhost:3300/review/${name}`);
+}
+
 if (reasons.length) refuse(reasons);
 
 if (dry) {
@@ -95,4 +104,5 @@ if (deploy.status !== 0) {
   console.error("The deploy failed. The site is hidden from search engines again.");
   process.exit(deploy.status ?? 1);
 }
+setStatus(name, "published", "published");
 console.log(`Published ${name}.`);

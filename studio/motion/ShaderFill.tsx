@@ -50,7 +50,7 @@ export function ShaderFill({
   };
 
   return (
-    <div ref={wrap} className={className} style={{ background: ground }} aria-hidden="true">
+    <div ref={wrap} data-block="ShaderFill" className={className} style={{ background: ground }} aria-hidden="true">
       {kind === "mesh" && (
         <MeshGradient {...shared} colors={[ground, main, ground, main, ground, highlight]} distortion={0.9} swirl={0.6} grainOverlay={0.15} />
       )}

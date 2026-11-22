@@ -59,7 +59,7 @@ export function ScrambleText({
   );
 
   return (
-    <Tag ref={ref} aria-label={text} className={className}>
+    <Tag ref={ref} data-block="ScrambleText" data-final aria-label={text} className={className}>
       <span aria-hidden="true">{text}</span>
     </Tag>
   );

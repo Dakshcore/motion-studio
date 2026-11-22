@@ -39,7 +39,7 @@ export function Tilt({ children, max = 10, className }: Props) {
   );
 
   return (
-    <div ref={ref} className={className}>
+    <div ref={ref} data-block="Tilt" data-final className={className}>
       {children}
     </div>
   );

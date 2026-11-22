@@ -37,7 +37,43 @@ function findHidden() {
     if (!shown) why = "display, visibility or opacity hides it";
     else if (rect.width === 0 || rect.height === 0) why = "it has no size";
     else if (clipped(el)) why = "a clip-path covers it";
-    if (why) out.push({ tag: el.tagName.toLowerCase(), text: (el.textContent || "").trim().slice(0, 80), why });
+    if (why) {
+      const owner = el.closest("[data-block]");
+      out.push({ tag: el.tagName.toLowerCase(), text: (el.textContent || "").trim().slice(0, 80), why, block: owner ? owner.dataset.block : "page" });
+    }
+  }
+  return out;
+}
+
+/* Runs in the page. The innermost elements that stick out past the side of the page. */
+function findWide(limit) {
+  const width = document.documentElement.clientWidth;
+  const wide = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && (r.right > width + limit || r.left < -limit);
+  };
+  const out = [];
+  for (const el of document.body.querySelectorAll("*")) {
+    if (!wide(el) || [...el.children].some(wide)) continue;
+    const owner = el.closest("[data-block]");
+    const r = el.getBoundingClientRect();
+    out.push({ tag: el.tagName.toLowerCase(), cls: String(el.className?.baseVal ?? el.className ?? "").slice(0, 60), width: Math.round(r.width), block: owner ? owner.dataset.block : "page" });
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
+/* Runs in the page. Where each block sits, in percent of the whole page. */
+function findBlocks() {
+  const d = document.documentElement;
+  const W = d.scrollWidth || 1;
+  const H = d.scrollHeight || 1;
+  const pct = (n, of) => Math.round((n / of) * 10000) / 100;
+  const out = [];
+  for (const el of document.querySelectorAll("[data-block]")) {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    out.push({ block: el.dataset.block, x: pct(r.left + scrollX, W), y: pct(r.top + scrollY, H), w: pct(r.width, W), h: pct(r.height, H) });
   }
   return out;
 }
@@ -45,7 +81,7 @@ function findHidden() {
 async function runPass(browser, pass, url, out) {
   const context = await browser.newContext(pass.context);
   const page = await context.newPage();
-  const result = { id: pass.id, pass: true, pageErrors: [], overflowPx: 0, hidden: [], consoleErrors: [], failedRequests: [], screenshot: `${pass.id}.png` };
+  const result = { id: pass.id, pass: true, pageErrors: [], overflowPx: 0, hidden: [], wide: [], blocks: [], consoleErrors: [], failedRequests: [], screenshot: `${pass.id}.png` };
   page.on("pageerror", (e) => result.pageErrors.push(String(e.message || e).slice(0, 500)));
   page.on("console", (m) => m.type() === "error" && result.consoleErrors.push(m.text().slice(0, 500)));
   page.on("requestfailed", (r) => result.failedRequests.push(`${r.url().slice(0, 200)} (${r.failure()?.errorText ?? "failed"})`));
@@ -72,6 +108,8 @@ async function runPass(browser, pass, url, out) {
     if (pass.reduce) result.hidden = await page.evaluate(findHidden);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.waitForTimeout(400);
+    if (result.overflowPx > MAX_OVERFLOW) result.wide = await page.evaluate(findWide, MAX_OVERFLOW);
+    result.blocks = await page.evaluate(findBlocks);
     await page.screenshot({ path: path.join(out, result.screenshot), fullPage: true });
   } catch (e) {
     result.pageErrors.push(`The check could not finish: ${String(e.message || e).slice(0, 300)}`);
@@ -82,6 +120,19 @@ async function runPass(browser, pass, url, out) {
     ...result.pageErrors.map((e) => `page error: ${e}`),
     ...(result.overflowPx > MAX_OVERFLOW ? [`sideways overflow of ${result.overflowPx}px`] : []),
     ...result.hidden.map((h) => `hidden with reduced motion: <${h.tag}> "${h.text}" (${h.why})`),
+  ];
+  // The same faults, each with the block it sits in ("page" when it is in none).
+  const wideBlocks = [...new Set(result.wide.map((w) => w.block))];
+  result.problems = [
+    ...result.pageErrors.map((e) => ({ kind: "page-error", block: "page", text: `page error: ${e}` })),
+    ...(result.overflowPx > MAX_OVERFLOW
+      ? (wideBlocks.length ? wideBlocks : ["page"]).map((block) => ({
+          kind: "overflow",
+          block,
+          text: `sideways overflow of ${result.overflowPx}px${result.wide.filter((w) => w.block === block).map((w) => ` (<${w.tag}> ${w.width}px wide)`).join("")}`,
+        }))
+      : []),
+    ...result.hidden.map((h) => ({ kind: "hidden", block: h.block ?? "page", text: `hidden with reduced motion: <${h.tag}> "${h.text}" (${h.why})` })),
   ];
   result.pass = result.failures.length === 0;
   return result;

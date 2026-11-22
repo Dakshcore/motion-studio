@@ -197,6 +197,7 @@ export function ShardScene({
   return (
     <section
       ref={ref}
+      data-block="ShardScene"
       className={`relative ${className}`}
       style={{ height: reduced ? "100svh" : `${(length + 1) * 100}svh`, ["--p" as string]: 0 }}
     >

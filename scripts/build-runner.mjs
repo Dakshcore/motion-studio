@@ -1,6 +1,11 @@
-// Runs one unattended build of a site, start to finish, in its own process.
+// Runs one unattended job on a site, start to finish, in its own process.
 //   node scripts/build-runner.mjs <name> --detach   check, start in the background, return at once
 //   node scripts/build-runner.mjs <name>            run in this process
+//   node scripts/build-runner.mjs <name> --fix <jobId> [--detach]
+//       a fix pass: patch what sites/<name>/.studio-build/fix-brief.md flags, under the
+//       smaller "fix" limits. Started by scripts/review.mjs request-fixes.
+//
+// One job runs at a time across all sites. A second one waits (phase "queued").
 //
 // Steps: snapshot commit "pre-build", Claude Code in the site folder under
 // studio/build-locks.json, placeholder scan, snapshot commit "post-build", QA gate.
@@ -13,12 +18,15 @@ import path from "node:path";
 import readline from "node:readline";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { alive, buildConfig, buildDir, cleanEnv, killTree, readJson, root, siteDir, snapshot, validName, writeJson } from "./lib.mjs";
+import { alive, buildConfig, buildDir, cleanEnv, head, killTree, readJson, releaseWorkerLock, root, siteDir, snapshot, takeWorkerLock, validName, writeJson } from "./lib.mjs";
 import { syncPlaceholders } from "./placeholders.mjs";
 import { qaSite } from "./qa-check.mjs";
+import { appendHistory, readOnly, readReview, scopeReport, setJobState, setStatus } from "./review-lib.mjs";
 
 const args = process.argv.slice(2);
-const name = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--stub");
+const name = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--stub" && args[i - 1] !== "--fix");
+const fixJob = args.includes("--fix") ? (args[args.indexOf("--fix") + 1] ?? "") : "";
+const kind = fixJob ? "fix" : "build";
 // For tests only: a script that stands in for Claude Code and prints the same kind of log.
 const stub = args.includes("--stub") ? path.resolve(args[args.indexOf("--stub") + 1] ?? "") : null;
 const locks = path.join(root, "studio", "build-locks.json");
@@ -43,6 +51,21 @@ Read ../../AGENTS.md first and follow it from step 2 to step 4.
 
 End with a short plain summary: what you built, which choices you made for "not set" answers, and what the owner should check.`;
 
+const fixPrompt = (site, brief) => `This is a fix pass on a client site that is already built. You are in the site's folder, sites/${site}, inside the motion-studio workspace. Read ../../AGENTS.md ("Rules for blocks") and brief.md first.
+
+Rules for this pass:
+- Patch only the items flagged in the fix brief below. Leave every other part of the site exactly as it is.
+- Do not rebuild the page from scratch. Make the smallest change that fixes each item.
+- Do not add a block the page does not already use, unless a review note asks for one.
+- Keep the block rules: the final state is server-rendered, nothing animates under reduced motion, and only transform, opacity and clip-path are animated.
+- A placeholder may be filled only with real content that is written in brief.md or in a review note below. If the content is still missing, leave its [CLIENT: ...] marker exactly as it is and say so in your summary. Never make client facts up.
+- Do not change site.config.json, placeholders.json, review.json, app/robots.ts or the robots line in app/layout.tsx. Do not touch .studio-build. Do not deploy, commit, or install packages.
+- The only commands you may run are exactly "npm run build" and "npm run lint", in this folder, with no cd. Run both and fix problems until both pass.
+
+End with a short plain summary: for each flagged item, what you changed or why you left it.
+
+${brief}`;
+
 const fail = (message) => {
   console.log(JSON.stringify({ started: false, error: message }));
   process.exit(1);
@@ -56,6 +79,13 @@ const dir = buildDir(name);
 const statusFile = path.join(dir, "status.json");
 const before = readJson(statusFile);
 if (before?.state === "running" && alive(before.runnerPid)) fail("A build of this site is already running.");
+
+const fixBriefFile = path.join(dir, "fix-brief.md");
+if (fixJob) {
+  if (readOnly(name)) fail("This site was made before the review system. It cannot take a fix pass.");
+  if (!readReview(name).fixJobs.some((j) => j.id === fixJob)) fail("There is no fix job with that id.");
+  if (!fs.existsSync(fixBriefFile)) fail("fix-brief.md is missing. Request fixes from the review page.");
+}
 
 if (args.includes("--detach")) {
   // A second process, cut loose from this one. This one ends now, so nothing that stops
@@ -74,15 +104,18 @@ if (args.includes("--detach")) {
 
 // ---------------------------------------------------------------- the run itself
 
-const config = buildConfig();
+const config = buildConfig(kind);
 const started = new Date();
 fs.mkdirSync(dir, { recursive: true });
-for (const old of ["result.json", "qa", "pid", "started"]) fs.rmSync(path.join(dir, old), { recursive: true, force: true });
+// A fix keeps the last QA report on show until its own QA run replaces it.
+for (const old of fixJob ? ["result.json", "pid", "started"] : ["result.json", "qa", "pid", "started"]) fs.rmSync(path.join(dir, old), { recursive: true, force: true });
 
 const status = {
   site: name,
+  kind,
+  job: fixJob,
   state: "running",
-  phase: "snapshot",
+  phase: "queued",
   runnerPid: process.pid,
   childPid: null,
   started: started.toISOString(),
@@ -91,7 +124,7 @@ const status = {
   turns: 0,
   steps: 0,
   cost: 0,
-  last: "Saving a snapshot",
+  last: "Waiting for its turn",
   summary: "",
   reason: "",
   qaPass: null,
@@ -151,7 +184,7 @@ function runClaude() {
 
     child.on("error", () => {});
     child.stdin.on("error", () => {});
-    child.stdin.end(prompt(name));
+    child.stdin.end(fixJob ? fixPrompt(name, fs.readFileSync(fixBriefFile, "utf8")) : prompt(name));
 
     readline.createInterface({ input: child.stdout }).on("line", (line) => {
       log.write(line + "\n");
@@ -191,9 +224,25 @@ function runClaude() {
 
 let blocksUsed = [];
 let placeholders = [];
+let preCommit = "";
+let postCommit = "";
+let locked = false;
 try {
-  const pre = snapshot("pre-build", name);
-  if (pre) status.notes.push(`No pre-build snapshot: ${pre}`);
+  // One job at a time, across every site.
+  const waitFrom = Date.now();
+  while (!(locked = takeWorkerLock({ site: name, kind, started: started.toISOString() }))) {
+    if (Date.now() - waitFrom > 60 * 60000) throw new Error("it waited an hour for another job to finish");
+    save(false);
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  status.phase = "snapshot";
+  status.last = "Saving a snapshot";
+  save();
+  if (fixJob) setJobState(name, fixJob, "running");
+
+  const pre = snapshot(`pre-${kind}`, name);
+  if (pre) status.notes.push(`No pre-${kind} snapshot: ${pre}`);
+  preCommit = head();
 
   const end = await runClaude();
   const result = end.result;
@@ -227,10 +276,12 @@ try {
     status.notes.push(`Placeholder scan failed: ${e.message}`);
   }
 
-  const post = snapshot("post-build", name);
-  if (post) status.notes.push(`No post-build snapshot: ${post}`);
+  const post = snapshot(`post-${kind}`, name);
+  if (post) status.notes.push(`No post-${kind} snapshot: ${post}`);
+  postCommit = head();
 
-  if (status.state === "done") {
+  // A build is checked when it ends well. A fix is always checked: the site changed.
+  if (status.state === "done" || fixJob) {
     status.phase = "qa";
     status.last = "Checking the built site in a browser";
     const done = status.state;
@@ -245,11 +296,16 @@ try {
   status.state = "failed";
   status.reason = `The build runner stopped: ${e.message}`;
 } finally {
+  if (locked) releaseWorkerLock();
   status.phase = "finished";
   status.last = "";
   save();
-  writeJson(path.join(dir, "result.json"), {
+  const result = {
     site: name,
+    kind,
+    job: fixJob,
+    pre: preCommit,
+    post: postCommit,
     state: status.state,
     reason: status.reason,
     blocksUsed,
@@ -259,6 +315,20 @@ try {
     duration: Math.round((Date.now() - started.getTime()) / 1000),
     turns: status.turns,
     finished: new Date().toISOString(),
-  });
+  };
+  writeJson(path.join(dir, "result.json"), result);
+  try {
+    appendHistory(name, result);
+    if (fixJob) {
+      if (preCommit && postCommit) scopeReport(name, preCommit, postCommit, readReview(name).fixJobs.find((j) => j.id === fixJob)?.flagged ?? [], fixJob);
+      setJobState(name, fixJob, status.state);
+      setStatus(name, "in-review", "in-review");
+    } else if (status.state === "done" && !readOnly(name)) {
+      setStatus(name, "in-review", "in-review");
+    }
+  } catch (e) {
+    status.notes.push(`Review record: ${e.message}`);
+    save();
+  }
 }
 process.exit(0);
