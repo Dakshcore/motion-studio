@@ -56,7 +56,7 @@ export default function Home() {
           <p className="display text-center text-[clamp(1.6rem,3vw,2.4rem)] leading-tight text-ink">
             Hand-set.
             <br />
-            Hand-pressed.
+            Pressed by hand.
           </p>
         </ClipReveal>
       </section>
