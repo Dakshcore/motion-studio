@@ -222,6 +222,9 @@ function runClaude() {
 
     readline.createInterface({ input: child.stdout }).on("line", (line) => {
       log.write(line + "\n");
+      // Lines still in the pipe after the stop are logged but not counted, so the turn
+      // count never passes the limit.
+      if (end.over) return;
       let event;
       try {
         event = JSON.parse(line);

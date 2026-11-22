@@ -60,6 +60,14 @@
     {
       "ts": "2026-11-22T04:49:26.058Z",
       "action": "fixes-requested"
+    },
+    {
+      "ts": "2026-11-22T04:50:27.347Z",
+      "action": "in-review"
+    },
+    {
+      "ts": "2026-11-22T04:50:59.084Z",
+      "action": "fixes-requested"
     }
   ],
   "fixJobs": [
@@ -94,12 +102,22 @@
     {
       "id": "fix-mwrcxueiqi",
       "ts": "2026-11-22T04:49:26.058Z",
-      "state": "running",
+      "state": "failed-budget",
       "flagged": [
         "Magnetic",
         "PinScrub"
       ],
       "queueId": "job-mwrcxuwqv6"
+    },
+    {
+      "id": "fix-mwrczu6kvp",
+      "ts": "2026-11-22T04:50:59.084Z",
+      "state": "running",
+      "flagged": [
+        "Magnetic",
+        "PinScrub"
+      ],
+      "queueId": "job-mwrczuowem"
     }
   ]
 }
