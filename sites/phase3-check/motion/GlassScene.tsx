@@ -186,7 +186,7 @@ export function GlassScene({
       style={{ height: reduced ? "100svh" : `${(length + 1) * 100}svh`, ["--p" as string]: 0 }}
     >
       <div className="sticky top-0 h-[100svh] overflow-hidden" style={{ background: ground }}>
-        <div className="absolute inset-0" aria-hidden="true">
+        <div className="absolute inset-0" aria-hidden="true" data-final>
           <Canvas
             dpr={lite ? [1, 1.25] : [1, 1.75]}
             camera={{ position: [0, 0, 5.2], fov: 38 }}
@@ -197,7 +197,7 @@ export function GlassScene({
             <Glass progress={progress} shape={shape} tint={tint} accent={accent} still={reduced} lite={lite} />
           </Canvas>
         </div>
-        <div className="relative h-full">{children}</div>
+        <div className="relative h-full" data-final>{children}</div>
       </div>
     </section>
   );

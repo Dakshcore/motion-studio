@@ -202,7 +202,7 @@ export function ShardScene({
       style={{ height: reduced ? "100svh" : `${(length + 1) * 100}svh`, ["--p" as string]: 0 }}
     >
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        <div className="absolute inset-0" aria-hidden="true">
+        <div className="absolute inset-0" aria-hidden="true" data-final>
           <Canvas
             dpr={[1, 1.75]}
             camera={{ position: [0, 0, 5.2], fov: 38 }}
@@ -212,7 +212,7 @@ export function ShardScene({
             <Shards progress={progress} color={color} accent={accent} assemble={assemble && !reduced} still={reduced} />
           </Canvas>
         </div>
-        <div className="relative h-full">{children}</div>
+        <div className="relative h-full" data-final>{children}</div>
       </div>
     </section>
   );
