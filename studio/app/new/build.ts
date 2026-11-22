@@ -1,84 +1,63 @@
 import fs from "node:fs";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawnSync } from "node:child_process";
+import { validSiteName } from "./brief-schema";
 
 /*
   Starts and reads an unattended Claude Code build of one site.
 
-  The build is `claude -p` running inside the site's own folder. It may read and search
-  anywhere, edit files in that folder only (acceptEdits covers the working folder, and Edit and
-  Write are not allowed outside it), and run the build and lint scripts. No other shell
-  commands, so it cannot deploy, commit or install. Its output is a stream of JSON lines in
-  sites/<name>/.studio-build/log.jsonl, which `readBuild` turns into a status.
+  The build itself is scripts/build-runner.mjs. It runs as its own process, cut loose from
+  the studio, so closing the studio does not end it. `npm run build:stop` does. The runner
+  makes a snapshot commit before and after, runs `claude -p` in the site's folder under
+  studio/build-locks.json, enforces the limits in studio/build-config.json, then runs the QA
+  gate. This file only starts it and reads what it writes into sites/<name>/.studio-build/.
 */
-
-export const SITE_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 const root = () => path.join(process.cwd(), "..");
 const siteDir = (name: string) => path.join(root(), "sites", name);
 const buildDir = (name: string) => path.join(siteDir(name), ".studio-build");
 
-const TOOLS = ["Read", "Glob", "Grep", "Bash(npm run build)", "Bash(npm run lint)"];
-
-const prompt = (name: string) => `Build this client site from brief.md. You are in the site's folder, sites/${name}, inside the motion-studio workspace.
-
-Read ../../AGENTS.md first and follow it from step 2 to step 4.
-- Where the brief says "not set", choose something that fits the rest of the brief.
-- Set colours and type in app/globals.css and app/layout.tsx, then build app/page.tsx from the blocks in ./motion. Use the signature moment from the brief once.
-- Write real first-draft copy for this client. No lorem ipsum, no invented numbers, client logos or testimonials.
-- If a block needs a video or image the client has not supplied, do not use that block. Pick another.
-- This is Next.js 16. Read ../../node_modules/next/dist/docs before using an API you are unsure of.
-- Only change files inside this folder. Do not touch .studio-build. Do not deploy, commit, or install packages.
-- The only commands you may run are exactly "npm run build" and "npm run lint", in this folder. Do not build, clean or inspect other sites.
-- Run "npm run build" and "npm run lint" and fix problems until both pass. You cannot open a browser, so say that the motion was not checked by eye.
-- Last, replace the "Open items" list in brief.md with what is still a placeholder or a guess.
-
-End with a short plain summary: what you built, which choices you made for "not set" answers, and what the owner should check.`;
-
 /** Starts the build in the background and returns at once. */
 export function startBuild(name: string): { started: boolean; error?: string } {
-  if (!SITE_NAME.test(name)) return { started: false, error: "Bad site name." };
-  const dir = buildDir(name);
+  if (!validSiteName(name)) return { started: false, error: "Bad site name." };
+  if (!fs.existsSync(path.join(root(), "studio", "build-locks.json"))) {
+    return { started: false, error: "studio/build-locks.json is missing. The build will not run without its locks." };
+  }
+  // No shell, a fixed script, and a name that passed the pattern above.
+  const run = spawnSync(process.execPath, [path.join(root(), "scripts", "build-runner.mjs"), name, "--detach"], {
+    cwd: root(),
+    encoding: "utf8",
+    windowsHide: true,
+  });
   try {
-    fs.mkdirSync(dir, { recursive: true });
-    const out = fs.openSync(path.join(dir, "log.jsonl"), "w");
-    const err = fs.openSync(path.join(dir, "error.txt"), "w");
-
-    // The build runs as the user's own logged-in `claude`, not as part of whatever Claude
-    // session started the studio, so none of that session's settings are passed on.
-    const env = { ...process.env };
-    // The studio's dev-server settings go too: with NODE_ENV=development, `next build` fails.
-    for (const key of Object.keys(env)) if (/^(CLAUDE|ANTHROPIC|NODE_ENV$|__NEXT|NEXT_|TURBOPACK|PORT$)/i.test(key)) delete env[key];
-
-    // The command line holds only fixed text. The prompt goes in through stdin.
-    const command = [
-      "claude -p --model sonnet --permission-mode acceptEdits --output-format stream-json --verbose",
-      "--allowedTools",
-      ...TOOLS.map((t) => `"${t}"`),
-    ].join(" ");
-    // Not detached: on Windows a detached child writes nothing to the log. The build therefore
-    // lives as long as the studio server does.
-    const child = spawn(command, { cwd: siteDir(name), env, shell: true, windowsHide: true, stdio: ["pipe", out, err] });
-    child.on("error", () => {});
-    child.stdin?.end(prompt(name));
-    child.unref();
-    fs.writeFileSync(path.join(dir, "pid"), String(child.pid ?? ""));
-    fs.writeFileSync(path.join(dir, "started"), new Date().toISOString());
-    return { started: true };
-  } catch (e) {
-    return { started: false, error: e instanceof Error ? e.message : "Could not start the build." };
+    const answer = JSON.parse((run.stdout || "").trim().split("\n").pop() || "");
+    return answer.started ? { started: true } : { started: false, error: String(answer.error || "Could not start the build.") };
+  } catch {
+    return { started: false, error: (run.stderr || "Could not start the build.").trim().slice(0, 300) };
   }
 }
 
+export type QaPass = { id: string; pass: boolean; failures: string[]; screenshot: string; consoleErrors: number; failedRequests: number };
+
 export type BuildStatus = {
-  state: "none" | "running" | "done" | "failed";
+  state: "none" | "running" | "done" | "failed" | "failed-budget" | "stopped";
+  /** "snapshot", "build", "qa" or "finished". */
+  phase: string;
   /** Number of actions (file reads, edits, commands) so far. */
   steps: number;
+  turns: number;
+  cost: number;
   /** The latest action, in plain words. */
   last: string;
   /** Claude's closing summary, when done. */
   summary: string;
+  /** Why it stopped, when it did not finish. */
+  reason: string;
   started: string | null;
+  limits: { maxTurns: number; maxCostUsd: number; maxMinutes: number } | null;
+  /** The QA gate's verdict. Null until it has run. */
+  qa: { pass: boolean; error: string; passes: QaPass[] } | null;
+  placeholders: { open: number; total: number };
 };
 
 const alive = (pid: number) => {
@@ -90,60 +69,81 @@ const alive = (pid: number) => {
   }
 };
 
-const describe = (tool: string, input: Record<string, unknown>) => {
-  const file = typeof input.file_path === "string" ? input.file_path.replace(/\\/g, "/").split("/sites/").pop() : "";
-  if (tool === "Bash") return `Running: ${String(input.command ?? "").slice(0, 80)}`;
-  if (tool === "Read") return `Reading ${file || "a file"}`;
-  if (tool === "Edit" || tool === "Write") return `Writing ${file || "a file"}`;
-  return tool === "Glob" || tool === "Grep" ? "Searching the project" : tool;
+const readJson = (file: string) => {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
 };
 
 export function readBuild(name: string): BuildStatus {
-  const status: BuildStatus = { state: "none", steps: 0, last: "", summary: "", started: null };
-  if (!SITE_NAME.test(name)) return status;
-  const dir = buildDir(name);
-  if (!fs.existsSync(path.join(dir, "log.jsonl"))) return status;
-
-  const read = (file: string) => {
-    try {
-      return fs.readFileSync(path.join(dir, file), "utf8");
-    } catch {
-      return "";
-    }
+  const status: BuildStatus = {
+    state: "none",
+    phase: "",
+    steps: 0,
+    turns: 0,
+    cost: 0,
+    last: "",
+    summary: "",
+    reason: "",
+    started: null,
+    limits: null,
+    qa: null,
+    placeholders: { open: 0, total: 0 },
   };
-  status.started = read("started") || null;
-  status.state = "running";
-  status.last = "Starting Claude Code";
+  if (!validSiteName(name)) return status;
 
-  for (const line of read("log.jsonl").split("\n")) {
-    if (!line.trim()) continue;
-    let event: { type?: string; is_error?: boolean; result?: string; message?: { content?: unknown } };
-    try {
-      event = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (event.type === "assistant" && Array.isArray(event.message?.content)) {
-      for (const part of event.message.content as Array<{ type?: string; name?: string; input?: Record<string, unknown> }>) {
-        if (part.type === "tool_use" && part.name) {
-          status.steps += 1;
-          status.last = describe(part.name, part.input ?? {});
-        }
-      }
-    }
-    if (event.type === "result") {
-      status.state = event.is_error ? "failed" : "done";
-      status.summary = typeof event.result === "string" ? event.result : "";
-      if (/not logged in/i.test(status.summary)) {
-        status.summary = "Claude Code is not logged in on this computer. Open a terminal, run `claude`, type /login, then try again.";
-      }
-    }
+  const list = readJson(path.join(siteDir(name), "placeholders.json"));
+  if (Array.isArray(list)) {
+    status.placeholders = { total: list.length, open: list.filter((e) => e?.status !== "resolved").length };
   }
 
-  // The process ended without a result line: it crashed or could not start.
-  if (status.state === "running" && !alive(Number(read("pid")))) {
+  const file = readJson(path.join(buildDir(name), "status.json"));
+  if (!file) return status;
+
+  const states = ["running", "done", "failed", "failed-budget", "stopped"];
+  status.state = states.includes(file.state) ? file.state : "failed";
+  status.phase = String(file.phase ?? "");
+  status.steps = Number(file.steps) || 0;
+  status.turns = Number(file.turns) || 0;
+  status.cost = Number(file.cost) || 0;
+  status.last = String(file.last ?? "");
+  status.summary = String(file.summary ?? "");
+  status.reason = String(file.reason ?? "");
+  status.started = typeof file.started === "string" ? file.started : null;
+  status.limits = file.limits ?? null;
+
+  // The runner ended without writing an outcome: it crashed or was killed from outside.
+  if (status.state === "running" && !alive(Number(file.runnerPid))) {
     status.state = "failed";
-    status.summary = read("error.txt").trim().slice(0, 600) || "The build stopped without finishing.";
+    status.reason = "The build stopped without finishing.";
+  }
+
+  const report = status.state === "running" ? null : readJson(path.join(buildDir(name), "qa", "report.json"));
+  if (report) {
+    status.qa = {
+      pass: report.pass === true,
+      error: String(report.error ?? ""),
+      passes: (Array.isArray(report.passes) ? report.passes : []).map((p: Record<string, unknown>) => ({
+        id: String(p.id),
+        pass: p.pass === true,
+        failures: Array.isArray(p.failures) ? p.failures.map(String) : [],
+        screenshot: String(p.screenshot ?? ""),
+        consoleErrors: Array.isArray(p.consoleErrors) ? p.consoleErrors.length : 0,
+        failedRequests: Array.isArray(p.failedRequests) ? p.failedRequests.length : 0,
+      })),
+    };
   }
   return status;
+}
+
+/** A QA screenshot of a site, or null. Only names the gate itself writes are accepted. */
+export function readShot(name: string, file: string): Buffer | null {
+  if (!validSiteName(name) || !/^[a-z0-9-]{1,40}\.png$/.test(file)) return null;
+  try {
+    return fs.readFileSync(path.join(buildDir(name), "qa", file));
+  } catch {
+    return null;
+  }
 }

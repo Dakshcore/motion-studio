@@ -1,1 +1,32 @@
-[]
+[
+  {
+    "id": "brief-client",
+    "block": "brief",
+    "need": "client name",
+    "status": "resolved"
+  },
+  {
+    "id": "brief-who",
+    "block": "brief",
+    "need": "who the client is",
+    "status": "resolved"
+  },
+  {
+    "id": "brief-sells",
+    "block": "brief",
+    "need": "what the client sells or does",
+    "status": "resolved"
+  },
+  {
+    "id": "brief-visitor",
+    "block": "brief",
+    "need": "who visits the site and what they should do next",
+    "status": "resolved"
+  },
+  {
+    "id": "brief-contact",
+    "block": "brief",
+    "need": "contact address for the site",
+    "status": "resolved"
+  }
+]

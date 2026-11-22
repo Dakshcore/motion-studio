@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { readBuild, startBuild } from "./build";
+import { briefSchema, CLIENT_FACTS, validSiteName } from "./brief-schema";
 
 export type IntakeState = {
   ok: boolean;
@@ -18,16 +19,13 @@ export type IntakeState = {
   values?: Record<string, string>;
 };
 
-const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
-
 /* Starts the build again for a site whose build stopped. Returns an error message, or "". */
 export async function retryBuild(name: string): Promise<string> {
   if (process.env.NODE_ENV === "production" || process.env.VERCEL) return "This only works in the local studio.";
-  if (!NAME.test(name) || !fs.existsSync(path.join(process.cwd(), "..", "sites", name, "brief.md"))) return "That site does not exist.";
+  if (!validSiteName(name) || !fs.existsSync(path.join(process.cwd(), "..", "sites", name, "brief.md"))) return "That site does not exist.";
   if (readBuild(name).state === "running") return "A build is already running.";
   return startBuild(name).error ?? "";
 }
-const HEX = /^#[0-9a-f]{6}$/i;
 
 /*
   Makes sites/<name> with the template and blocks (scripts/new-site.mjs), then writes the
@@ -47,13 +45,9 @@ export async function createSite(_prev: IntakeState, formData: FormData): Promis
     return fail("This form only works in the local studio (npm run studio).");
   }
 
-  const name = get("name");
-  if (!NAME.test(name)) return fail("Folder name: lowercase letters, numbers and hyphens, 40 at most.");
-  if (!get("sentence")) return fail("Write the one sentence that says what the site is.");
-  if (!get("signature")) return fail("Describe the one signature moment.");
-  for (const key of ["ground", "ink", "accent"]) {
-    if (!HEX.test(get(key))) return fail(`The ${key} colour is not a hex colour.`);
-  }
+  const parsed = briefSchema.safeParse(values);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "One of the answers is not valid.");
+  const name = parsed.data.name;
 
   const root = path.join(process.cwd(), "..");
   const site = path.join(root, "sites", name);
@@ -67,6 +61,10 @@ export async function createSite(_prev: IntakeState, formData: FormData): Promis
   if (run.status !== 0) return fail(`Could not make the site: ${(run.stderr || run.stdout || "unknown error").trim()}`);
 
   const or = (key: string, fallback = "not set") => get(key) || fallback;
+  // A fact only the client can give is never guessed. An empty one becomes a marker in the
+  // brief and an entry in placeholders.json.
+  const missing = CLIENT_FACTS.filter((fact) => !get(fact.key));
+  const fact = (key: string) => get(key) || `[CLIENT: ${CLIENT_FACTS.find((f) => f.key === key)?.need ?? key}]`;
   const brief = `# Brief: ${name}
 
 Made from the studio intake form on ${new Date().toISOString().slice(0, 10)}. Edit freely.
@@ -74,11 +72,11 @@ Made from the studio intake form on ${new Date().toISOString().slice(0, 10)}. Ed
 Sentence: ${get("sentence")}
 
 ## Client
-- Client name: ${or("client")}
-- Who they are: ${or("who")}
-- What they sell or do: ${or("sells")}
-- Who visits the site, and what should that visitor do next: ${or("visitor")}
-- Contact address for the site: ${or("contact")}
+- Client name: ${fact("client")}
+- Who they are: ${fact("who")}
+- What they sell or do: ${fact("sells")}
+- Who visits the site, and what should that visitor do next: ${fact("visitor")}
+- Contact address for the site: ${fact("contact")}
 
 ## Look
 - Three words for the feeling: ${or("feeling")}
@@ -104,9 +102,12 @@ Sentence: ${get("sentence")}
 - Launch date: ${or("launch")}
 
 ## Open items
+- A line that reads [CLIENT: ...] is a fact the client has not given yet. It is listed in placeholders.json. Do not fill it with a guess.
 - Nothing is built yet. Build from this brief, then list what is still a placeholder here.
 `;
   fs.writeFileSync(path.join(site, "brief.md"), brief);
+  const placeholders = missing.map((f) => ({ id: `brief-${f.key}`, block: "brief", need: f.need, status: "open" }));
+  fs.writeFileSync(path.join(site, "placeholders.json"), JSON.stringify(placeholders, null, 2) + "\n");
 
   let port: string | undefined;
   try {

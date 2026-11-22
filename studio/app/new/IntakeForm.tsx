@@ -73,7 +73,59 @@ function ColorField({ label, name, fallback, values }: { label: string; name: st
   );
 }
 
-type Build = { state: "none" | "running" | "done" | "failed"; steps: number; last: string; summary: string; started: string | null };
+type QaPass = { id: string; pass: boolean; failures: string[]; screenshot: string; consoleErrors: number; failedRequests: number };
+type Build = {
+  state: "none" | "running" | "done" | "failed" | "failed-budget" | "stopped";
+  phase: string;
+  steps: number;
+  turns: number;
+  cost: number;
+  last: string;
+  summary: string;
+  reason: string;
+  started: string | null;
+  limits: { maxTurns: number; maxCostUsd: number; maxMinutes: number } | null;
+  qa: { pass: boolean; error: string; passes: QaPass[] } | null;
+  placeholders: { open: number; total: number };
+};
+
+/* The QA gate's verdict and its four screenshots. */
+function QaReport({ name, qa }: { name: string; qa: NonNullable<Build["qa"]> }) {
+  const shot = (file: string) => `/new/shot?name=${encodeURIComponent(name)}&file=${encodeURIComponent(file)}`;
+  return (
+    <div className="mt-10">
+      <p className={qa.pass ? "label" : "label !text-accent"}>QA gate: {qa.pass ? "pass" : "fail"}</p>
+      {qa.error ? <p className="mt-3 text-ink">{qa.error}</p> : null}
+      <ul className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {qa.passes.map((p) => (
+          <li key={p.id}>
+            <p className="font-mono text-[13px] text-ink">
+              {p.pass ? "pass" : "FAIL"} / {p.id}
+            </p>
+            <p className="font-mono text-[12px] text-muted">
+              {p.consoleErrors} console errors, {p.failedRequests} failed requests
+            </p>
+            {p.failures.map((failure) => (
+              <p key={failure} className="mt-1 text-[14px] leading-[1.4] text-accent">
+                {failure}
+              </p>
+            ))}
+            <a href={shot(p.screenshot)} target="_blank" rel="noreferrer">
+              {/* A local file served by the studio, new on every build: next/image has nothing to add. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={shot(p.screenshot)}
+                alt={`Full-page screenshot, ${p.id}`}
+                loading="lazy"
+                className="mt-3 max-h-[26rem] w-full border border-line object-cover object-top"
+              />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /* Polls the build's status every three seconds until it ends. */
 function BuildProgress({ name, port }: { name: string; port?: string }) {
@@ -101,7 +153,7 @@ function BuildProgress({ name, port }: { name: string; port?: string }) {
         if (stop) return;
         setBuild(next);
         setNow(Date.now());
-        if (next.state === "done" || next.state === "failed") return;
+        if (next.state !== "running" && next.state !== "none") return;
       } catch {}
       if (!stop) timer = setTimeout(tick, 3000);
     };
@@ -114,11 +166,13 @@ function BuildProgress({ name, port }: { name: string; port?: string }) {
 
   const state = build?.state ?? "running";
   const minutes = build?.started ? Math.max(0, Math.floor((now - Date.parse(build.started)) / 60000)) : 0;
-  const heading = state === "done" ? `${name} is built.` : state === "failed" ? `The build of ${name} stopped.` : `Building ${name}.`;
+  const stopped = state === "failed" || state === "failed-budget" || state === "stopped";
+  const heading = state === "done" ? `${name} is built.` : stopped ? `The build of ${name} stopped.` : `Building ${name}.`;
+  const tag = state === "done" ? "Built" : state === "failed-budget" ? "Over its limit" : stopped ? "Stopped" : "Building";
 
   return (
     <section className="border-t border-line py-12">
-      <p className="label !text-accent">{state === "done" ? "Built" : state === "failed" ? "Stopped" : "Building"}</p>
+      <p className="label !text-accent">{tag}</p>
       <h2 className="wide mt-3 text-[clamp(2rem,6vw,5rem)] leading-[0.95] uppercase">{heading}</h2>
 
       <div aria-live="polite" className="mt-10 max-w-[60rem] text-[17px] leading-[1.5] text-muted">
@@ -126,18 +180,28 @@ function BuildProgress({ name, port }: { name: string; port?: string }) {
           <>
             <p>
               Claude Code is building the site from the brief on this computer. It takes several minutes. You can leave this
-              page, but keep the studio running: stopping it stops the build.
+              page or close the studio: the build carries on. To stop it, run{" "}
+              <code className="font-mono text-[14px] text-ink">npm run build:stop</code> in motion-studio.
             </p>
             <p className="mt-4 font-mono text-[14px] text-ink">
-              {build?.steps ?? 0} steps / {minutes} min / {build?.last || "Starting Claude Code"}
+              {build?.steps ?? 0} steps / {build?.turns ?? 0} turns / {minutes} min / {build?.last || "Starting Claude Code"}
             </p>
+            {build?.limits ? (
+              <p className="mt-2 font-mono text-[13px]">
+                Limits: {build.limits.maxTurns} turns, {build.limits.maxCostUsd} US dollars, {build.limits.maxMinutes} minutes.
+              </p>
+            ) : null}
           </>
         ) : null}
         {state === "done" ? (
           <>
             <p>
-              <span className="text-ink">Nobody has looked at this site yet.</span> Read it and check the motion before a client
-              sees it. Nothing is public until you ask for a deploy.
+              <span className="text-ink">Only the automatic check has looked at this site.</span> Read it and check the motion
+              before a client sees it. Nothing is public until you publish it, and it is hidden from search engines until then.
+            </p>
+            <p className="mt-4 font-mono text-[14px] text-ink">
+              {build?.turns ?? 0} turns / {(build?.cost ?? 0).toFixed(2)} US dollars / {build?.placeholders.open ?? 0} of{" "}
+              {build?.placeholders.total ?? 0} client answers still open
             </p>
             <p className="mt-4">
               Preview: run <code className="font-mono text-[14px] text-ink">npm run dev -w sites/{name}</code> in motion-studio
@@ -153,16 +217,18 @@ function BuildProgress({ name, port }: { name: string; port?: string }) {
             </p>
           </>
         ) : null}
-        {state === "failed" ? (
+        {stopped ? (
           <p>
+            {build?.reason ? <span className="text-ink">{build.reason} </span> : null}
             The folder and brief are still there at <code className="font-mono text-[14px] text-ink">sites/{name}</code>. You can
             ask Claude Code to build it by hand. The log is in <code className="font-mono text-[14px] text-ink">sites/{name}/.studio-build</code>.
           </p>
         ) : null}
+        {build?.qa && state !== "running" ? <QaReport name={name} qa={build.qa} /> : null}
         {build?.summary && state !== "running" ? (
           <pre className="mt-6 border border-line p-4 font-mono text-[13px] leading-[1.5] whitespace-pre-wrap text-ink">{build.summary}</pre>
         ) : null}
-        {state === "failed" ? (
+        {stopped ? (
           <p className="mt-6 flex flex-wrap items-center gap-4">
             <button type="button" onClick={retry} className="border border-line px-4 py-2.5 font-mono text-[13px] text-ink uppercase hover:border-ink">
               Start the build again
@@ -237,7 +303,7 @@ export function IntakeForm() {
   return (
     <form action={action}>
       <Group title="Client">
-        <Field label="Folder name" name="name" required values={v} placeholder="acme-coffee" hint="Lowercase letters, numbers and hyphens. This becomes sites/<name>." />
+        <Field label="Folder name" name="name" required values={v} placeholder="acme-coffee" hint="Lowercase letters and numbers, single hyphens between words, 40 at most. This becomes sites/<name>." />
         <Field label="Client name" name="client" values={v} placeholder="Acme Coffee Roasters" />
         <Field label="The site in one sentence" name="sentence" required long values={v} placeholder="A roastery site that makes you smell the coffee before you buy it." />
         <Field label="Who they are" name="who" long values={v} />
@@ -295,7 +361,8 @@ export function IntakeForm() {
           <span>
             <span className="text-ink">Build the site straight away.</span> Claude Code runs on this computer with nobody
             watching and uses your Claude usage. It can only edit this site&apos;s folder and run its build and lint. It cannot
-            deploy or commit. Untick to only make the folder and brief.
+            deploy or commit. It is stopped if it goes over its limits (studio/build-config.json), and the built site is
+            checked in a browser afterwards. Untick to only make the folder and brief.
           </span>
         </label>
       </div>

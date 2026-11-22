@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { validName } from "./lib.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -18,7 +19,7 @@ const fail = (msg) => {
 };
 
 if (!name) fail("Give the site a name: npm run new-site -- client-name");
-if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) fail("Use lowercase letters, numbers and hyphens only.");
+if (!validName(name)) fail("Use lowercase letters and numbers with single hyphens between words, 40 characters at most.");
 
 const sitesDir = path.join(root, "sites");
 const site = path.join(sitesDir, name);
