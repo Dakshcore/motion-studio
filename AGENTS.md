@@ -15,6 +15,18 @@ A private workspace for building motion-heavy client sites. Nothing here is publ
 - `npm run new-site -- <name>`: make `sites/<name>`.
 - `npm run dev -w sites/<name>`: run a site.
 - `npm run sync-blocks -- <name>`: replace a site's `motion/` with the studio's. This overwrites edits made in the site.
+- `npm run build:stop [-- <name>]`: stop a running auto-build.
+- `npm run qa -- <name>`: build the site, run the QA gate (desktop and iPhone 13, motion on and reduced), write `sites/<name>/.studio-build/qa/`.
+- `npm run placeholders -- <name> [--resolve <id>]`: list or close entries in `sites/<name>/placeholders.json`.
+- `npm run publish -- <name> --confirm`: the only way a site goes public. Add `--dry-run` to check without deploying.
+
+## Safety rules (Phase 1)
+
+- Auto-builds run through `scripts/build-runner.mjs`, detached from the studio. It commits a "pre-build" and "post-build" snapshot, runs `claude -p` in the site folder under `studio/build-locks.json`, and stops the build past the limits in `studio/build-config.json`. No locks file, no build.
+- The hooks in `studio/hooks/` deny writes outside the site folder, writes to `.studio-build` and `site.config.json`, and any command other than `npm run build` or `npm run lint`.
+- Status is `sites/<name>/.studio-build/status.json`. Every run ends with `result.json`.
+- Never invent client content. A missing fact is written as `[CLIENT: what is needed]` and listed in `placeholders.json`. `studio/motion/slots.json` says what content each block needs.
+- Every site is noindex until published: `site.config.json` holds `"indexable": false`, read by `app/layout.tsx` and `app/robots.ts`. Only `npm run publish` changes it. Publish refuses without `--confirm`, a passing QA report newer than the source, and a fully resolved `placeholders.json`.
 
 ## How a site gets made
 
@@ -24,7 +36,7 @@ A private workspace for building motion-heavy client sites. Nothing here is publ
 2. Set colours and type in `app/globals.css` and `app/layout.tsx` from the brief.
 3. Build the page from blocks. If the site needs motion the studio does not have, write the block in `studio/motion/` first, add a demo and a registry entry, then sync it into the site.
 4. Check it in a browser with motion on and with reduced motion on. Run `npm run build -w sites/<name>`.
-5. Publish only when the user says so, from the site folder. One Vercel project per site.
+5. Publish only when the user says so, with `npm run publish -- <name> --confirm`. One Vercel project per site.
    - The FIRST `npx vercel` of a new project goes to production and gets a public `*.vercel.app` address, even without `--prod`. Tell the user this before running it, and set `robots: { index: false, follow: false }` in `app/layout.tsx` first if the site is not ready.
    - After that, `npx vercel` gives a preview link and `npx vercel --prod` updates the live site.
 
