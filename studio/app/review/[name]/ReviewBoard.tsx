@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
-import { addNote, approve, requestFixes, resolveNote, resolvePlaceholder } from "./actions";
+import { addNote, approve, importAnswers, makeContentRequest, requestFixes, resolveNote, resolvePlaceholder } from "./actions";
 import type { BlockBox, ReviewState } from "../review";
 
 const PASS_NAMES: Record<string, string> = {
@@ -57,6 +57,7 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
   const [error, setError] = useState("");
   const passes = state.qa?.passes ?? [];
   const [passId, setPassId] = useState(passes[0]?.id ?? "");
+  const [requestFile, setRequestFile] = useState("");
   const [draft, setDraft] = useState<{ pass: string; x: number; y: number; text: string; block: string } | null>(null);
 
   const { name, review, gates, readOnly, jobRunning } = state;
@@ -283,6 +284,44 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
 
       {/* ---------------------------------------------------------- placeholders */}
       <Section title="Placeholders" count={`${gates.openPlaceholders} open of ${state.placeholders.length}`}>
+        <div className="mb-5 flex flex-wrap items-center gap-3" data-content-actions>
+          <button
+            type="button"
+            className={button}
+            disabled={busy || readOnly || gates.openPlaceholders === 0}
+            data-action="content-request"
+            onClick={() =>
+              act(async () => {
+                const made = await makeContentRequest(name);
+                setRequestFile(made.file);
+                return made.error;
+              })
+            }
+          >
+            Make content request
+          </button>
+          <label className={`${button} ${busy || readOnly || gates.openPlaceholders === 0 ? "pointer-events-none opacity-40" : "cursor-pointer"}`}>
+            Import answers
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              disabled={busy || readOnly || gates.openPlaceholders === 0}
+              data-action="content-import"
+              onChange={(event) => {
+                const picked = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (!picked) return;
+                act(async () => importAnswers(name, picked.name, await picked.text()));
+              }}
+            />
+          </label>
+        </div>
+        {requestFile ? (
+          <p className="mb-5 max-w-[70ch] text-[15px] leading-[1.45]" data-content-request-file>
+            Written to <span className="font-mono text-[13px] break-all">{requestFile}</span>. Send that one file to the client. It works offline and sends nothing anywhere. Import the answers.json they send back.
+          </p>
+        ) : null}
         {state.placeholders.length === 0 ? (
           <p className="text-[15px] text-muted">No placeholders listed.</p>
         ) : (
@@ -298,6 +337,7 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
                       {e.id} / block: {e.block}
                       {done && e.resolvedBy ? ` / resolved by ${e.resolvedBy}, ${when(e.resolvedAt)}` : ""}
                       {done && !e.resolvedBy && marker ? " / marker gone from the source" : ""}
+                      {e.source ? <span data-content-source>{` / content from ${e.source.file}, imported ${when(e.source.importedAt)}`}</span> : null}
                     </span>
                   </span>
                   {done ? (

@@ -9,7 +9,7 @@ import { validSiteName } from "../new/brief-schema";
 */
 
 export type Note = { id: string; pass: string; x: number; y: number; text: string; block: string; resolved: boolean };
-export type Placeholder = { id: string; block: string; need: string; status: string; resolvedBy?: string; resolvedAt?: string };
+export type Placeholder = { id: string; block: string; need: string; status: string; resolvedBy?: string; resolvedAt?: string; source?: { file: string; importedAt: string } };
 export type BlockBox = { block: string; x: number; y: number; w: number; h: number };
 export type QaPass = { id: string; pass: boolean; failures?: string[]; screenshot: string; blocks?: BlockBox[] };
 export type Run = { kind?: string; job?: string; state: string; reason?: string; qaPass: boolean | null; cost: number; duration: number; turns: number; finished: string };
@@ -43,10 +43,10 @@ export type Answer = { ok: boolean; error?: string };
 const root = () => path.join(process.cwd(), "..");
 
 /** Runs one review command. No shell, a fixed script, and a name that passed the pattern. */
-export function review<T = Answer>(command: string, name: string, args: string[] = [], input?: string): T | { ok: false; error: string } {
+export function review<T = Answer>(command: string, name: string, args: string[] = [], input?: string, script = "review.mjs"): T | { ok: false; error: string } {
   if (process.env.NODE_ENV === "production" || process.env.VERCEL) return { ok: false, error: "This only works in the local studio." };
   if (!validSiteName(name)) return { ok: false, error: "That site does not exist." };
-  const run = spawnSync(process.execPath, [path.join(root(), "scripts", "review.mjs"), command, name, ...args], {
+  const run = spawnSync(process.execPath, [path.join(root(), "scripts", script), command, name, ...args], {
     cwd: root(),
     encoding: "utf8",
     windowsHide: true,
@@ -59,3 +59,6 @@ export function review<T = Answer>(command: string, name: string, args: string[]
     return { ok: false, error: (run.stderr || "The review command failed.").trim().slice(0, 300) };
   }
 }
+
+/** The site's folder, for the two content actions. The name has passed the pattern. */
+export const siteFolder = (name: string) => path.join(root(), "sites", name);
