@@ -3,7 +3,7 @@
 A Next.js site with motion blocks in `motion/`. It runs on its own; it does not need the studio.
 
     npm install
-    npm run dev      # http://localhost:3403
+    npm run dev      # http://localhost:3405
     npm run build
 
 ## Publish
