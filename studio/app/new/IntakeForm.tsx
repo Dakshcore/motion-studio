@@ -204,6 +204,12 @@ function BuildProgress({ name, port }: { name: string; port?: string }) {
               {build?.placeholders.total ?? 0} client answers still open
             </p>
             <p className="mt-4">
+              <a href={`/review/${name}`} className="text-ink underline hover:text-accent" data-review-link>
+                Open the review page for {name}
+              </a>{" "}
+              to pin notes on the screenshots below, ask for fixes and approve.
+            </p>
+            <p className="mt-4">
               Preview: run <code className="font-mono text-[14px] text-ink">npm run dev -w sites/{name}</code> in motion-studio
               {port ? (
                 <>

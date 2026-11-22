@@ -54,16 +54,22 @@ if (!report) {
   const checked = Date.parse(report.checked);
   let newest = 0;
   let newestFile = "";
-  for (const sub of ["app", "motion", "components", "public"]) {
-    const start = path.join(dir, sub);
-    if (!fs.existsSync(start)) continue;
-    for (const entry of fs.readdirSync(start, { recursive: true, withFileTypes: true })) {
-      if (!entry.isFile()) continue;
-      const file = path.join(entry.parentPath, entry.name);
-      const time = fs.statSync(file).mtimeMs;
-      if (time > newest) [newest, newestFile] = [time, path.relative(dir, file)];
+  // Every file in the site folder that the build can read. Left out: what the build writes,
+  // and the records that are not part of the built site.
+  const skipDirs = new Set([".next", ".studio-build", "node_modules", ".git", ".vercel", "out"]);
+  const skipFiles = new Set(["brief.md", "README.md", "review.json", "placeholders.json", "next-env.d.ts", "tsconfig.tsbuildinfo", ".gitignore"]);
+  const walk = (folder) => {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      const file = path.join(folder, entry.name);
+      if (entry.isDirectory()) {
+        if (!skipDirs.has(entry.name)) walk(file);
+      } else if (entry.isFile() && !(folder === dir && skipFiles.has(entry.name))) {
+        const time = fs.statSync(file).mtimeMs;
+        if (time > newest) [newest, newestFile] = [time, path.relative(dir, file)];
+      }
     }
-  }
+  };
+  walk(dir);
   if (!Number.isFinite(checked) || newest > checked) {
     reasons.push(`The site changed after its QA report (${newestFile}). Run: npm run qa -- ${name}`);
   }

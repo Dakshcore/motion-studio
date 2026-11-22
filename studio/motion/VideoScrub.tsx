@@ -84,8 +84,9 @@ export function VideoScrub({ src, poster, length = 3, children, className = "" }
           preload="none"
           aria-hidden="true"
           tabIndex={-1}
+          data-final
         />
-        <div className="relative h-full">{children}</div>
+        <div className="relative h-full" data-final>{children}</div>
       </div>
     </section>
   );

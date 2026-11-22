@@ -1,5 +1,5 @@
 {
-  "status": "in-review",
+  "status": "fixes-requested",
   "notes": [
     {
       "id": "note-mwrcjldlrn",
@@ -56,6 +56,10 @@
     {
       "ts": "2026-11-22T04:46:15.454Z",
       "action": "in-review"
+    },
+    {
+      "ts": "2026-11-22T04:49:26.058Z",
+      "action": "fixes-requested"
     }
   ],
   "fixJobs": [
@@ -86,6 +90,16 @@
         "PinScrub"
       ],
       "queueId": "job-mwrcsggr7s"
+    },
+    {
+      "id": "fix-mwrcxueiqi",
+      "ts": "2026-11-22T04:49:26.058Z",
+      "state": "running",
+      "flagged": [
+        "Magnetic",
+        "PinScrub"
+      ],
+      "queueId": "job-mwrcxuwqv6"
     }
   ]
 }
