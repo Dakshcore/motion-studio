@@ -1,5 +1,5 @@
 {
-  "status": "fixes-requested",
+  "status": "in-review",
   "notes": [
     {
       "id": "note-mwrcjldlrn",
@@ -52,6 +52,10 @@
     {
       "ts": "2026-11-22T04:45:14.122Z",
       "action": "fixes-requested"
+    },
+    {
+      "ts": "2026-11-22T04:46:15.454Z",
+      "action": "in-review"
     }
   ],
   "fixJobs": [
@@ -76,7 +80,7 @@
     {
       "id": "fix-mwrcsg0alk",
       "ts": "2026-11-22T04:45:14.122Z",
-      "state": "running",
+      "state": "done",
       "flagged": [
         "Magnetic",
         "PinScrub"
