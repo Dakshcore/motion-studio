@@ -9,6 +9,6 @@
     "id": "copy-magnetic-contact-address-for-the-site",
     "block": "Magnetic",
     "need": "contact address for the site",
-    "status": "open"
+    "status": "resolved"
   }
 ]

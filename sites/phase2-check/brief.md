@@ -9,7 +9,7 @@ Sentence: A short one-page test site for a made-up letterpress print studio, use
 - Who they are: A two-person letterpress print studio. This is a test fixture, not a real client.
 - What they sell or do: Hand-printed wedding invitations and small-run posters.
 - Who visits the site, and what should that visitor do next: Couples planning a wedding. They should ask for a sample pack.
-- Contact address for the site: [CLIENT: contact address for the site]
+- Contact address for the site: press@phase2-check.test
 
 ## Look
 - Three words for the feeling: quiet, tactile, careful

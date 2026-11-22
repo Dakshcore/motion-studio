@@ -84,11 +84,14 @@ export default function Home() {
           Planning a wedding? Start with a sample pack.
         </LineReveal>
         <Magnetic className="inline-block p-10">
-          <a href="#" className="inline-block bg-accent px-8 py-5 font-mono text-[14px] text-ground">
+          <a
+            href="mailto:press@phase2-check.test"
+            className="inline-block bg-accent px-8 py-5 font-mono text-[14px] text-ground"
+          >
             Ask for a sample pack
           </a>
         </Magnetic>
-        <p className="label">[CLIENT: contact address for the site]</p>
+        <p className="label">press@phase2-check.test</p>
       </section>
     </main>
   );
