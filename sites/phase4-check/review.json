@@ -1,0 +1,53 @@
+{
+  "status": "fixes-requested",
+  "notes": [
+    {
+      "id": "note-mwrpdkp600",
+      "pass": "desktop-motion",
+      "x": 50,
+      "y": 96.32,
+      "text": "Client content for copy-magnetic-contact-email-address (contact email address): \"repairs@fixture-cycle.test\". Use this text as written and add nothing to it.",
+      "block": "Magnetic",
+      "resolved": false,
+      "source": "content-import",
+      "placeholder": "copy-magnetic-contact-email-address"
+    },
+    {
+      "id": "note-mwrpdkp601",
+      "pass": "desktop-motion",
+      "x": 47.23,
+      "y": 10.31,
+      "text": "Client content for copy-linereveal-opening-hours (opening hours): \"Test hours: Tuesday to Saturday, 9 to 5\". Use this text as written and add nothing to it.",
+      "block": "LineReveal",
+      "resolved": false,
+      "source": "content-import",
+      "placeholder": "copy-linereveal-opening-hours"
+    }
+  ],
+  "approvals": [
+    {
+      "ts": "2026-11-22T10:37:08.026Z",
+      "action": "in-review"
+    },
+    {
+      "ts": "2026-11-22T10:37:35.354Z",
+      "action": "content-imported (2)"
+    },
+    {
+      "ts": "2026-11-22T10:37:37.828Z",
+      "action": "fixes-requested"
+    }
+  ],
+  "fixJobs": [
+    {
+      "id": "fix-mwrpdmlgdg",
+      "ts": "2026-11-22T10:37:37.828Z",
+      "state": "running",
+      "flagged": [
+        "Magnetic",
+        "LineReveal"
+      ],
+      "queueId": "job-mwrpdn4qc0"
+    }
+  ]
+}
