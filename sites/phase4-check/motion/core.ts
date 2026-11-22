@@ -77,3 +77,26 @@ export function useReducedMotion() {
     () => false,
   );
 }
+
+const FREEZE = "motion:freeze";
+const subscribeFreeze = (notify: () => void) => {
+  window.addEventListener(FREEZE, notify);
+  return () => window.removeEventListener(FREEZE, notify);
+};
+
+/**
+ * True when a block that draws frame by frame should hold one fixed frame: the visitor asked
+ * for reduced motion, or the page was told to freeze. The QA gate freezes the page before a
+ * screenshot, so the same page gives the same picture twice:
+ *   document.documentElement.setAttribute("data-motion-freeze", "");
+ *   window.dispatchEvent(new Event("motion:freeze"));
+ */
+export function useStill() {
+  const reduced = useReducedMotion();
+  const frozen = useSyncExternalStore(
+    subscribeFreeze,
+    () => document.documentElement.hasAttribute("data-motion-freeze"),
+    () => false,
+  );
+  return reduced || frozen;
+}

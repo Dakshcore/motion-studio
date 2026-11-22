@@ -6,7 +6,7 @@ import { Environment, Lightformer } from "@react-three/drei";
 import CustomShaderMaterial from "three-custom-shader-material/vanilla";
 import { easing } from "maath";
 import * as THREE from "three";
-import { useReducedMotion } from "./core";
+import { useStill } from "./core";
 
 type Props = {
   /** Colour of the body. */
@@ -138,6 +138,8 @@ function Blob({ color, amount, speed, still, lite }: { color: string; amount: nu
     if (still) {
       u.uTime.value = 4;
       u.uAmount.value = amount;
+      g.rotation.set(0, 0, 0);
+      g.position.set(0, 0, 0);
       return;
     }
     const { x, y } = pointer.current;
@@ -174,7 +176,7 @@ export function BlobHero({
   className = "absolute inset-0",
 }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const lite = useSyncExternalStore(noop, isLite, () => false);
   const [inView, setInView] = useState(true);
 
