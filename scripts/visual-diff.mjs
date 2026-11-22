@@ -10,6 +10,9 @@
 // An unflagged block is warned about when its share is above the threshold, or when it
 // moved or changed size and no flagged block changed size in that pass (a flagged block
 // that grows pushes everything below it, and that is expected).
+// Blocks that draw on a canvas or play video ("animatedBlocks" in the config) never give
+// the same picture twice. For them, and for any block whose box overlaps one, a pixel
+// difference is recorded but not warned about. Their position and size are still checked.
 //
 // No image library: the comparison runs on a canvas in the Chromium that Playwright installs.
 import fs from "node:fs";
@@ -21,7 +24,8 @@ import { buildDir, readJson, root, validName } from "./lib.mjs";
 export function scopeConfig() {
   const file = (readJson(path.join(root, "studio", "build-config.json"), {}) ?? {}).scope ?? {};
   const num = (key, fallback) => (typeof file[key] === "number" && file[key] >= 0 ? file[key] : fallback);
-  return { visualThreshold: num("visualThreshold", 0.02), pixelTolerance: num("pixelTolerance", 24), movePx: num("movePx", 6) };
+  const animated = Array.isArray(file.animatedBlocks) ? file.animatedBlocks.filter((b) => typeof b === "string") : ["BlobHero", "GlassScene", "ShaderHero", "ShardScene", "VideoHero", "VideoScrub"];
+  return { visualThreshold: num("visualThreshold", 0.02), pixelTolerance: num("pixelTolerance", 24), movePx: num("movePx", 6), animatedBlocks: animated };
 }
 
 /* Runs in the page. */
@@ -132,23 +136,38 @@ export async function visualCheck(preDir, postDir, flagged, picturesDir) {
       const resized = (m) => m && (Math.abs(m.dw) > config.movePx || Math.abs(m.dh) > config.movePx);
       // A flagged block that changed size explains boxes moving elsewhere on the page.
       const flaggedResized = compared.boxes.some((x) => flaggedSet.has(x.block) && (resized(x.moved) || !x.moved));
+      const lively = boxes.filter((x) => config.animatedBlocks.includes(x.block)).map((x) => x.post ?? x.pre);
+      const overlaps = (p, q) => p && q && p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h;
       const blocks = compared.boxes.map((x) => {
         const isFlagged = flaggedSet.has(x.block);
+        const own = boxes.find((y) => y.key === x.key);
+        const animated = config.animatedBlocks.includes(x.block) || lively.some((q) => overlaps(own.post ?? own.pre, q));
         const share = Math.round(x.share * 10000) / 10000;
         const changed = share > config.visualThreshold;
         const moved = big(x.moved);
         let warn = false;
         let why = "";
+        const reasons = [];
         if (!isFlagged && changed) {
-          warn = true;
-          why = !x.pre ? "the block is new on the page" : !x.post ? "the block is gone from the page" : `${(share * 100).toFixed(2)}% of its pixels changed`;
-        } else if (!isFlagged && moved && !flaggedResized) {
-          warn = true;
-          why = `it moved or changed size (x ${x.moved.dx}px, y ${x.moved.dy}px, width ${x.moved.dw}px, height ${x.moved.dh}px) and no flagged block changed size`;
-        } else if (!isFlagged && moved) {
-          why = "it moved, which a flagged block changing size explains";
+          if (!x.pre || !x.post) {
+            warn = true;
+            reasons.push(!x.pre ? "the block is new on the page" : "the block is gone from the page");
+          } else if (animated) {
+            reasons.push("its pixels differ, but it is an animated block or sits over one, and those differ between any two runs");
+          } else {
+            warn = true;
+            reasons.push(`${(share * 100).toFixed(2)}% of its pixels changed`);
+          }
         }
-        const entry = { key: x.key, block: x.block, share, moved: x.moved, flagged: isFlagged, changed, warn, why, before: "", after: "" };
+        if (!isFlagged && moved) {
+          if (flaggedResized) reasons.push("it moved, which a flagged block changing size explains");
+          else {
+            warn = true;
+            reasons.push(`it moved or changed size (x ${x.moved.dx}px, y ${x.moved.dy}px, width ${x.moved.dw}px, height ${x.moved.dh}px) and no flagged block changed size`);
+          }
+        }
+        why = reasons.join("; ");
+        const entry = { key: x.key, block: x.block, share, moved: x.moved, flagged: isFlagged, animated, changed, warn, why, before: "", after: "" };
         if (changed) {
           fs.mkdirSync(picturesDir, { recursive: true });
           const stem = `${after.id}-${x.key.replace("#", "-").toLowerCase()}`.replace(/[^a-z0-9-]/g, "");

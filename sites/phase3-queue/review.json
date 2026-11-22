@@ -27,17 +27,34 @@
     {
       "ts": "2026-11-22T04:38:22.107Z",
       "action": "fixes-requested"
+    },
+    {
+      "ts": "2026-11-22T04:39:23.606Z",
+      "action": "in-review"
+    },
+    {
+      "ts": "2026-11-22T04:43:04.162Z",
+      "action": "fixes-requested"
     }
   ],
   "fixJobs": [
     {
       "id": "fix-mwrcjm3far",
       "ts": "2026-11-22T04:38:22.107Z",
-      "state": "running",
+      "state": "done",
       "flagged": [
         "Magnetic"
       ],
       "queueId": "job-mwrcjmp98j"
+    },
+    {
+      "id": "fix-mwrcpnqaph",
+      "ts": "2026-11-22T04:43:04.162Z",
+      "state": "running",
+      "flagged": [
+        "Magnetic"
+      ],
+      "queueId": "job-mwrcpo63zu"
     }
   ]
 }

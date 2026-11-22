@@ -11,6 +11,14 @@
   "scope": {
     "visualThreshold": 0.02,
     "pixelTolerance": 24,
-    "movePx": 6
+    "movePx": 6,
+    "animatedBlocks": [
+      "BlobHero",
+      "GlassScene",
+      "ShaderHero",
+      "ShardScene",
+      "VideoHero",
+      "VideoScrub"
+    ]
   }
 }
