@@ -36,7 +36,7 @@ export default function Home() {
       <section className="flex h-[80svh] items-center justify-center">
         <Magnetic className="inline-block p-10">
           <a href="mailto:" className="inline-block bg-accent px-8 py-5 font-mono text-[14px] text-ground">
-            Call to action, changed by the stub
+            Call to action
           </a>
         </Magnetic>
       </section>
