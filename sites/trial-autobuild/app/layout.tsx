@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Fraunces, Inter, JetBrains_Mono } from "next/font/google";
 import { SmoothScroll } from "@/motion/SmoothScroll";
+import site from "../site.config.json";
 import "./globals.css";
 
 // Fraunces: a warm, soft serif for headlines — fits a tactile, handmade feeling.
@@ -11,6 +12,8 @@ const mono = JetBrains_Mono({ variable: "--font-mono-face", weight: ["400", "500
 export const metadata: Metadata = {
   title: "Tidewater Ceramics",
   description: "A small pottery studio by the harbour. Weekend wheel-throwing classes and handmade tableware.",
+  // Hidden from search engines until the site is published. See site.config.json.
+  robots: site.indexable ? { index: true, follow: true } : { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
