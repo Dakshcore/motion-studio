@@ -1,5 +1,5 @@
 {
-  "status": "in-review",
+  "status": "fixes-requested",
   "notes": [
     {
       "id": "note-mwrbyvrh00",
@@ -22,6 +22,15 @@
       "resolved": false,
       "source": "content-import",
       "placeholder": "brief-contact"
+    },
+    {
+      "id": "note-mwrcr1xkun",
+      "pass": "desktop-motion",
+      "x": 50,
+      "y": 45,
+      "text": "Stub test: note on the pinned section.",
+      "block": "PinScrub",
+      "resolved": false
     }
   ],
   "approvals": [
@@ -40,7 +49,23 @@
     {
       "ts": "2026-11-22T04:28:57.808Z",
       "action": "in-review"
+    },
+    {
+      "ts": "2026-11-22T04:44:10.163Z",
+      "action": "fixes-requested"
     }
   ],
-  "fixJobs": []
+  "fixJobs": [
+    {
+      "id": "fix-mwrcr2nnby",
+      "ts": "2026-11-22T04:44:10.163Z",
+      "state": "running",
+      "flagged": [
+        "brief",
+        "page",
+        "PinScrub"
+      ],
+      "queueId": "job-mwrcr34nft"
+    }
+  ]
 }
