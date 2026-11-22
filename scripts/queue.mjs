@@ -62,10 +62,22 @@ const end = (job, state, reason = "") => {
   delete job.pid;
 };
 
+/* The site's own status file must not go on saying "running" for a job that has ended. */
+function closeStatus(job, reason) {
+  const statusFile = path.join(buildDir(job.site), "status.json");
+  const status = readJson(statusFile);
+  if (status?.state === "running" && status.queueId === job.id) {
+    writeJson(statusFile, { ...status, state: "stopped", phase: "finished", last: "", reason: status.reason || reason, updated: now() });
+  }
+}
+
 /* Jobs whose process has gone. Runs inside every read. */
 function reconcile(queue) {
   for (const job of queue.jobs) {
-    if (job.state === "running" && !alive(job.pid)) end(job, "stopped", "Its process was gone at the next read of the queue.");
+    if (job.state === "running" && !alive(job.pid)) {
+      end(job, "stopped", "Its process was gone at the next read of the queue.");
+      closeStatus(job, job.reason);
+    }
     // A job run by hand in a terminal waits in its own process.
     if (job.state === "queued" && job.foreground && !alive(job.foreground)) end(job, "cancelled", "The terminal that asked for it was closed.");
   }
@@ -185,11 +197,7 @@ async function work() {
       });
       // The runner marks its own end. If it was killed first, it never did.
       markFinished(next.id, "stopped", "The runner ended without finishing (killed or crashed).");
-      const statusFile = path.join(buildDir(next.site), "status.json");
-      const status = readJson(statusFile);
-      if (status?.state === "running" && status.queueId === next.id) {
-        writeJson(statusFile, { ...status, state: "stopped", phase: "finished", last: "", reason: status.reason || "The runner ended without finishing (killed or crashed).", updated: now() });
-      }
+      closeStatus(next, "The runner ended without finishing (killed or crashed).");
     }
   } finally {
     locked((q) => {
