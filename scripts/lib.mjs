@@ -94,35 +94,6 @@ export const head = () => {
   return r.status === 0 ? r.stdout.trim() : "";
 };
 
-/*
-  One job at a time, across every site. The lock is a file that names the process holding
-  it. A lock whose process has gone is taken over.
-*/
-const lockFile = path.join(root, "studio", ".worker-lock.json");
-export function takeWorkerLock(info) {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const fd = fs.openSync(lockFile, "wx");
-      fs.writeSync(fd, JSON.stringify({ pid: process.pid, ...info }));
-      fs.closeSync(fd);
-      return true;
-    } catch {
-      const holder = readJson(lockFile);
-      if (holder && alive(holder.pid) && holder.pid !== process.pid) return false;
-      fs.rmSync(lockFile, { force: true });
-    }
-  }
-  return false;
-}
-export function releaseWorkerLock() {
-  if (readJson(lockFile)?.pid === process.pid) fs.rmSync(lockFile, { force: true });
-}
-/** Who holds the worker, or null. */
-export function workerHolder() {
-  const holder = readJson(lockFile);
-  return holder && alive(holder.pid) ? holder : null;
-}
-
 /** Commits everything as a snapshot. Returns "" or the reason it could not. */
 export function snapshot(label, name) {
   const top = git("rev-parse", "--show-toplevel");

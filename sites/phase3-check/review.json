@@ -1,10 +1,41 @@
 {
   "status": "in-review",
-  "notes": [],
+  "notes": [
+    {
+      "id": "note-mwrbyvrh00",
+      "pass": "desktop-motion",
+      "x": 50,
+      "y": 50,
+      "text": "Client content for brief-contact (contact address for the site): \"press@phase3-check.test (test data) 1\". Use this text as written and add nothing to it.",
+      "block": "",
+      "resolved": false,
+      "source": "content-import",
+      "placeholder": "brief-contact"
+    },
+    {
+      "id": "note-mwrbyxj500",
+      "pass": "desktop-motion",
+      "x": 50,
+      "y": 50,
+      "text": "Client content for brief-contact (contact address for the site): \"press@phase3-check.test (test data) 1\". Use this text as written and add nothing to it.",
+      "block": "",
+      "resolved": false,
+      "source": "content-import",
+      "placeholder": "brief-contact"
+    }
+  ],
   "approvals": [
     {
       "ts": "2026-11-22T04:16:03.365Z",
       "action": "in-review"
+    },
+    {
+      "ts": "2026-11-22T04:22:14.847Z",
+      "action": "content-imported (1)"
+    },
+    {
+      "ts": "2026-11-22T04:22:17.143Z",
+      "action": "content-imported (1)"
     }
   ],
   "fixJobs": []

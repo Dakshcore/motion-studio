@@ -11,7 +11,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { alive, buildDir, readJson, root, siteDir, validName, workerHolder, writeJson } from "./lib.mjs";
+import { alive, buildDir, readJson, root, siteDir, validName, writeJson } from "./lib.mjs";
+import { activeJob, readQueue } from "./queue.mjs";
 import { scan } from "./placeholders.mjs";
 import { PASSES, diffSummary, gates, history, lastSnapshot, placeholders, qaProblems, qaReport, readOnly, readReview, setStatus, writeReview } from "./review-lib.mjs";
 
@@ -28,13 +29,15 @@ const mustWrite = () => {
   if (readOnly(name)) refuse("This site was made before the review system. It is read-only here.");
 };
 const newId = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36).padStart(2, "0")}`;
-const jobActive = (review) => review.fixJobs.some((j) => (j.state === "queued" || j.state === "running") && j.pid && alive(j.pid));
+const jobActive = () => activeJob(name)?.kind === "fix";
 
 /* A job whose runner has gone without finishing (stopped, or the computer restarted). */
 function reconcile() {
   if (readOnly(name)) return;
   const review = readReview(name);
-  const lost = review.fixJobs.filter((j) => (j.state === "queued" || j.state === "running") && j.pid && !alive(j.pid));
+  // Reading the queue marks dead jobs and starts the worker when jobs wait.
+  const live = new Set(readQueue().jobs.filter((j) => j.site === name && (j.state === "queued" || j.state === "running")).map((j) => j.fixJob));
+  const lost = review.fixJobs.filter((j) => (j.state === "queued" || j.state === "running") && j.queueId && !live.has(j.id));
   if (!lost.length) return;
   for (const job of lost) job.state = "stopped";
   if (review.status === "fixes-requested") {
@@ -63,9 +66,9 @@ function state() {
     diff: diffSummary(name, lastSnapshot("pre-build", name)),
     gates: gates(name),
     job: status,
-    jobRunning: status?.state === "running" && alive(status.runnerPid),
+    jobRunning: status?.state === "running" && (alive(status.runnerPid) || Boolean(activeJob(name))),
     scope: readJson(path.join(buildDir(name), "scope-report.json")),
-    worker: workerHolder(),
+    queue: readQueue({ start: false }).jobs.filter((j) => j.state === "queued" || j.state === "running"),
   };
 }
 
@@ -144,9 +147,9 @@ if (command === "request-fixes") {
   mustWrite();
   reconcile();
   const review = readReview(name);
-  if (jobActive(review)) refuse("A fix is already queued or running for this site.");
+  if (jobActive()) refuse("A fix is already queued or running for this site.");
   const status = readJson(path.join(buildDir(name), "status.json"));
-  if (status?.state === "running" && alive(status.runnerPid)) refuse("A build of this site is running.");
+  if ((status?.state === "running" && alive(status.runnerPid)) || activeJob(name)) refuse("A job for this site is already queued or running.");
 
   const problems = qaProblems(qaReport(name));
   const open = placeholders(name).filter((e) => e.status !== "resolved");
@@ -195,7 +198,7 @@ if (command === "request-fixes") {
     const after = readReview(name);
     const mine = after.fixJobs.find((j) => j.id === job.id);
     if (started?.started) {
-      mine.pid = started.pid;
+      mine.queueId = started.job;
       writeReview(name, after);
     } else {
       mine.state = "failed";
@@ -204,7 +207,7 @@ if (command === "request-fixes") {
       writeReview(name, after);
       refuse(started?.error || "The fix could not be started.");
     }
-    job.pid = started.pid;
+    job.queueId = started.job;
   }
   out({ ok: true, job, sources: { qa: problems.length, placeholders: open.length, notes: notes.length }, brief: `sites/${name}/.studio-build/fix-brief.md` });
 }

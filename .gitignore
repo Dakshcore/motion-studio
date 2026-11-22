@@ -6,4 +6,5 @@ out
 next-env.d.ts
 .studio-build
 qa-*/
-.worker-lock.json
+studio/queue.json
+.queue-guard

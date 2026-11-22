@@ -5,7 +5,9 @@
 //       a fix pass: patch what sites/<name>/.studio-build/fix-brief.md flags, under the
 //       smaller "fix" limits. Started by scripts/review.mjs request-fixes.
 //
-// One job runs at a time across all sites. A second one waits (phase "queued").
+// One job runs at a time across all sites. --detach adds the job to studio/queue.json and
+// returns; the queue's worker (scripts/queue.mjs) starts this file again with --job <id>
+// when its turn comes. Run without --detach, it waits for its turn in this process.
 //
 // Steps: snapshot commit "pre-build", Claude Code in the site folder under
 // studio/build-locks.json, placeholder scan, snapshot commit "post-build", QA gate.
@@ -17,14 +19,15 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { spawn } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { alive, buildConfig, buildDir, cleanEnv, head, killTree, readJson, releaseWorkerLock, root, siteDir, snapshot, takeWorkerLock, validName, writeJson } from "./lib.mjs";
+import { alive, buildConfig, buildDir, cleanEnv, head, killTree, readJson, root, siteDir, snapshot, validName, writeJson } from "./lib.mjs";
+import { activeJob, enqueue, ensureWorker, markFinished, markRunning, myTurn } from "./queue.mjs";
 import { syncPlaceholders } from "./placeholders.mjs";
 import { qaSite } from "./qa-check.mjs";
 import { appendHistory, readOnly, readReview, scopeReport, setJobState, setStatus } from "./review-lib.mjs";
 
 const args = process.argv.slice(2);
-const name = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--stub" && args[i - 1] !== "--fix");
+const name = args.find((a, i) => !a.startsWith("--") && !["--stub", "--fix", "--job"].includes(args[i - 1]));
+let queueId = args.includes("--job") ? (args[args.indexOf("--job") + 1] ?? "") : "";
 const fixJob = args.includes("--fix") ? (args[args.indexOf("--fix") + 1] ?? "") : "";
 const kind = fixJob ? "fix" : "build";
 // For tests only: a script that stands in for Claude Code and prints the same kind of log.
@@ -78,7 +81,8 @@ if (!stub && !readJson(locks)) fail("studio/build-locks.json is not valid JSON. 
 const dir = buildDir(name);
 const statusFile = path.join(dir, "status.json");
 const before = readJson(statusFile);
-if (before?.state === "running" && alive(before.runnerPid)) fail("A build of this site is already running.");
+if (!queueId && before?.state === "running" && alive(before.runnerPid)) fail("A build of this site is already running.");
+if (!queueId && activeJob(name)) fail("A job for this site is already queued or running.");
 
 const fixBriefFile = path.join(dir, "fix-brief.md");
 if (fixJob) {
@@ -88,21 +92,44 @@ if (fixJob) {
 }
 
 if (args.includes("--detach")) {
-  // A second process, cut loose from this one. This one ends now, so nothing that stops
-  // the studio (or its whole process tree) can reach the build.
+  // The job goes into the queue file and this process ends. The queue's worker is cut
+  // loose from the studio, so nothing that stops the studio can reach the build.
   fs.mkdirSync(dir, { recursive: true });
-  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...args.filter((a) => a !== "--detach")], {
-    cwd: root,
-    detached: true,
-    stdio: "ignore",
-    windowsHide: true,
+  const limits = buildConfig(kind);
+  const job = enqueue(name, kind, { ...(fixJob ? { fixJob } : {}), ...(stub ? { stub, stubMode: process.env.FAKE_MODE || "" } : {}) });
+  fs.rmSync(path.join(dir, "result.json"), { force: true });
+  writeJson(statusFile, {
+    site: name,
+    kind,
+    job: fixJob,
+    queueId: job.id,
+    state: "running",
+    phase: "queued",
+    runnerPid: null,
+    childPid: null,
+    started: job.queuedAt,
+    updated: job.queuedAt,
+    limits: { maxTurns: limits.maxTurns, maxCostUsd: limits.maxCostUsd, maxMinutes: limits.maxMinutes },
+    turns: 0,
+    steps: 0,
+    cost: 0,
+    last: "Waiting for its turn",
+    summary: "",
+    reason: "",
+    qaPass: null,
+    notes: [],
   });
-  child.unref();
-  console.log(JSON.stringify({ started: true, pid: child.pid }));
+  ensureWorker();
+  console.log(JSON.stringify({ started: true, queued: true, job: job.id }));
   process.exit(0);
 }
 
 // ---------------------------------------------------------------- the run itself
+
+// Run by hand, without the queue's worker: take a place in the queue and wait in this process.
+const byWorker = Boolean(queueId);
+if (!byWorker) queueId = enqueue(name, kind, { ...(fixJob ? { fixJob } : {}), foreground: process.pid }).id;
+else if (!markRunning(queueId, process.pid)) process.exit(0); // cancelled before it started
 
 const config = buildConfig(kind);
 const started = new Date();
@@ -114,6 +141,7 @@ const status = {
   site: name,
   kind,
   job: fixJob,
+  queueId,
   state: "running",
   phase: "queued",
   runnerPid: process.pid,
@@ -226,14 +254,15 @@ let blocksUsed = [];
 let placeholders = [];
 let preCommit = "";
 let postCommit = "";
-let locked = false;
 try {
-  // One job at a time, across every site.
-  const waitFrom = Date.now();
-  while (!(locked = takeWorkerLock({ site: name, kind, started: started.toISOString() }))) {
-    if (Date.now() - waitFrom > 60 * 60000) throw new Error("it waited an hour for another job to finish");
-    save(false);
-    await new Promise((r) => setTimeout(r, 2000));
+  // One job at a time, across every site. The worker starts this file only on its turn.
+  if (!byWorker) {
+    while (!myTurn(queueId)) {
+      if (activeJob(name)?.id !== queueId) throw new Error("the job was cancelled before it started");
+      save(false);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    if (!markRunning(queueId, process.pid)) throw new Error("the job was cancelled before it started");
   }
   status.phase = "snapshot";
   status.last = "Saving a snapshot";
@@ -296,7 +325,7 @@ try {
   status.state = "failed";
   status.reason = `The build runner stopped: ${e.message}`;
 } finally {
-  if (locked) releaseWorkerLock();
+  markFinished(queueId, status.state === "running" ? "failed" : status.state, status.reason);
   status.phase = "finished";
   status.last = "";
   save();

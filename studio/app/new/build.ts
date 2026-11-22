@@ -115,7 +115,12 @@ export function readBuild(name: string): BuildStatus {
   status.limits = file.limits ?? null;
 
   // The runner ended without writing an outcome: it crashed or was killed from outside.
-  if (status.state === "running" && !alive(Number(file.runnerPid))) {
+  // A job waiting in studio/queue.json has no process yet. That is not a crash.
+  const queued = () => {
+    const jobs = readJson(path.join(root(), "studio", "queue.json"))?.jobs;
+    return Array.isArray(jobs) && jobs.some((j) => j?.id === file.queueId && (j.state === "queued" || j.state === "running"));
+  };
+  if (status.state === "running" && !alive(Number(file.runnerPid)) && !queued()) {
     status.state = "failed";
     status.reason = "The build stopped without finishing.";
   }

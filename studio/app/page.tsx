@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import Link from "next/link";
 import { blocks, groups } from "@/registry";
 
@@ -30,6 +31,22 @@ function readSites(): Site[] {
     });
 }
 
+type Job = { id: string; site: string; kind: string; state: string; queuedAt: string; startedAt: string | null; finishedAt: string | null; reason?: string };
+
+/* The job queue, read through scripts/queue.mjs so lost jobs are marked and waiting ones start. */
+function readQueue(): Job[] {
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL) return [];
+  const root = path.join(process.cwd(), "..");
+  const run = spawnSync(process.execPath, [path.join(root, "scripts", "queue.mjs"), "list"], { cwd: root, encoding: "utf8", windowsHide: true });
+  try {
+    const jobs = JSON.parse((run.stdout || "").trim().split("\n").pop() || "").jobs;
+    return Array.isArray(jobs) ? jobs : [];
+  } catch {
+    return [];
+  }
+}
+const clock = (iso: string | null) => (iso ? iso.slice(0, 16).replace("T", " ") : "");
+
 const steps: Array<[string, string]> = [
   ["New client form", "Enter the client's details. It makes the site folder and writes brief.md."],
   ["npm run dev -w sites/client-name", "Run it. Claude Code builds the site from the brief."],
@@ -39,6 +56,9 @@ const steps: Array<[string, string]> = [
 
 export default function Home() {
   const sites = readSites();
+  const jobs = readQueue();
+  const waiting = jobs.filter((j) => j.state === "queued" || j.state === "running");
+  const recent = jobs.filter((j) => j.state !== "queued" && j.state !== "running").slice(-5).reverse();
 
   return (
     <main className="px-5 pb-24 md:px-10">
@@ -81,6 +101,42 @@ export default function Home() {
               </ul>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="grid gap-x-10 border-t border-line py-14 md:grid-cols-12" data-queue>
+        <h2 className="label md:col-span-3">Job queue</h2>
+        <div className="mt-6 md:col-span-9 md:mt-0">
+          {waiting.length === 0 ? (
+            <p className="text-[17px] leading-[1.45] text-muted">Nothing is running or waiting. Builds and fix passes run one at a time, in order.</p>
+          ) : (
+            <ol data-queue-active>
+              {waiting.map((j, i) => (
+                <li key={j.id} className="grid items-baseline gap-x-8 gap-y-1 border-b border-line py-3 md:grid-cols-[16rem_1fr_auto]" data-job-state={j.state}>
+                  <span className="wide text-[1.3rem] leading-tight">{j.site}</span>
+                  <span className="font-mono text-[13px] text-muted">
+                    {j.kind} / {j.state === "running" ? `running since ${clock(j.startedAt)}` : `queued ${clock(j.queuedAt)}, place ${i + 1}`}
+                  </span>
+                  <Link href={`/review/${j.site}`} className="font-mono text-[13px] text-muted underline hover:text-ink">
+                    review
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          )}
+          {recent.length ? (
+            <ul className="mt-6" data-queue-recent>
+              {recent.map((j) => (
+                <li key={j.id} className="grid items-baseline gap-x-8 border-b border-line py-2 font-mono text-[13px] text-muted md:grid-cols-[16rem_1fr]">
+                  <span>{j.site}</span>
+                  <span>
+                    {j.kind} / {j.state} {clock(j.finishedAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <p className="mt-4 font-mono text-[12px] text-muted">npm run build:stop stops the running job and cancels the queued ones. Times are UTC. Reload to update.</p>
         </div>
       </section>
 
