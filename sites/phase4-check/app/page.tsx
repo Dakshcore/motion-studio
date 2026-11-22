@@ -125,13 +125,13 @@ export default function Home() {
         </LineReveal>
         <Magnetic className="inline-block p-10">
           <a
-            href="mailto:[CLIENT: contact email address]"
+            href="mailto:repairs@fixture-cycle.test"
             className="inline-block bg-accent px-8 py-5 font-mono text-[14px] text-ground"
           >
-            [CLIENT: contact email address]
+            repairs@fixture-cycle.test
           </a>
         </Magnetic>
-        <LineReveal className="text-[14px] text-muted">Open [CLIENT: opening hours]</LineReveal>
+        <LineReveal className="text-[14px] text-muted">Open Test hours: Tuesday to Saturday, 9 to 5</LineReveal>
       </section>
     </main>
   );

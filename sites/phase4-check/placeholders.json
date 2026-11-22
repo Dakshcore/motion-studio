@@ -3,7 +3,7 @@
     "id": "copy-magnetic-contact-email-address",
     "block": "Magnetic",
     "need": "contact email address",
-    "status": "open",
+    "status": "resolved",
     "source": {
       "file": "answers.json",
       "importedAt": "2026-11-22T10:37:35.354Z"
@@ -13,7 +13,7 @@
     "id": "copy-linereveal-opening-hours",
     "block": "LineReveal",
     "need": "opening hours",
-    "status": "open",
+    "status": "resolved",
     "source": {
       "file": "answers.json",
       "importedAt": "2026-11-22T10:37:35.354Z"
