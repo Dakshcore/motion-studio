@@ -18,6 +18,16 @@
       "y": 93,
       "text": "Stub case inside: change the button words.",
       "block": "Magnetic",
+      "resolved": true,
+      "resolvedAt": "2026-11-22T13:41:13.272Z"
+    },
+    {
+      "id": "note-mwrw0rkxug",
+      "pass": "desktop-motion",
+      "x": 50,
+      "y": 93,
+      "text": "Stub case after-tag: change the button words.",
+      "block": "Magnetic",
       "resolved": false
     }
   ],
@@ -37,6 +47,14 @@
     {
       "ts": "2026-11-22T13:38:25.088Z",
       "action": "fixes-requested"
+    },
+    {
+      "ts": "2026-11-22T13:41:10.843Z",
+      "action": "fix-stopped"
+    },
+    {
+      "ts": "2026-11-22T13:43:35.919Z",
+      "action": "fixes-requested"
     }
   ],
   "fixJobs": [
@@ -52,11 +70,20 @@
     {
       "id": "fix-mwrvu4e8hd",
       "ts": "2026-11-22T13:38:25.088Z",
-      "state": "running",
+      "state": "stopped",
       "flagged": [
         "Magnetic"
       ],
       "queueId": "job-mwrvu4z1mz"
+    },
+    {
+      "id": "fix-mwrw0s8f4g",
+      "ts": "2026-11-22T13:43:35.919Z",
+      "state": "running",
+      "flagged": [
+        "Magnetic"
+      ],
+      "queueId": "job-mwrw0sslp1"
     }
   ]
 }
