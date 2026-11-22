@@ -153,6 +153,53 @@ async function runPass(browser, pass, url, out) {
   const began = Date.now();
   // Page time (timers, animation frames, Date, performance.now) is paused and stepped by
   // hand. `tick` lets real events land (scroll, loads), then runs the page for that long.
+  // The capture changes the viewport for a moment. While window.__qaHold is set, observers
+  // made by the page are not told about it, so nothing re-measures half way through.
+  await page.addInitScript(() => {
+    for (const name of ["ResizeObserver", "IntersectionObserver"]) {
+      const Real = window[name];
+      if (!Real) continue;
+      window[name] = class extends Real {
+        constructor(callback, options) {
+          super((entries, observer) => {
+            if (!window.__qaHold) callback(entries, observer);
+          }, options);
+        }
+      };
+    }
+    // The same for the events a viewport change sets off: resize, scroll, media query
+    // changes and late font loads.
+    const HELD = new Set(["resize", "scroll", "orientationchange", "change", "loading", "loadingdone", "loadingerror"]);
+    const wrapped = new WeakMap();
+    const wrap = (listener) => {
+      if (typeof listener !== "function" && typeof listener?.handleEvent !== "function") return listener;
+      if (!wrapped.has(listener)) {
+        wrapped.set(listener, function (event) {
+          if (window.__qaHold) return;
+          return typeof listener === "function" ? listener.call(this, event) : listener.handleEvent(event);
+        });
+      }
+      return wrapped.get(listener);
+    };
+    const add = EventTarget.prototype.addEventListener;
+    const remove = EventTarget.prototype.removeEventListener;
+    EventTarget.prototype.addEventListener = function (type, listener, options) {
+      return add.call(this, type, HELD.has(type) ? wrap(listener) : listener, options);
+    };
+    EventTarget.prototype.removeEventListener = function (type, listener, options) {
+      return remove.call(this, type, (listener && wrapped.get(listener)) || listener, options);
+    };
+    if (window.MediaQueryList?.prototype.addListener) {
+      const addMq = MediaQueryList.prototype.addListener;
+      const removeMq = MediaQueryList.prototype.removeListener;
+      MediaQueryList.prototype.addListener = function (listener) {
+        return addMq.call(this, wrap(listener));
+      };
+      MediaQueryList.prototype.removeListener = function (listener) {
+        return removeMq.call(this, (listener && wrapped.get(listener)) || listener);
+      };
+    }
+  });
   await page.clock.install({ time: CLOCK_START });
   await page.clock.pauseAt(new Date(CLOCK_START.getTime() + 1000));
   const tick = async (ms) => {
@@ -266,7 +313,7 @@ async function runPass(browser, pass, url, out) {
     // The capture resizes a phone page for a moment. Hold every canvas and what holds it at
     // its size, and keep the resize from the page's own handlers, so no canvas is cleared.
     await page.evaluate(() => {
-      window.addEventListener("resize", (e) => e.stopImmediatePropagation(), true);
+      window.__qaHold = true;
       for (const canvas of document.querySelectorAll("canvas")) {
         const chain = [];
         for (let el = canvas; el && el !== document.body; el = el.parentElement) chain.push([el, el.getBoundingClientRect()]);
