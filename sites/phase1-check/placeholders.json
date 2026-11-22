@@ -28,5 +28,47 @@
     "block": "brief",
     "need": "contact address for the site",
     "status": "open"
+  },
+  {
+    "id": "copy-page-client-name",
+    "block": "page",
+    "need": "client name",
+    "status": "open"
+  },
+  {
+    "id": "copy-shaderfill-client-name",
+    "block": "ShaderFill",
+    "need": "client name",
+    "status": "open"
+  },
+  {
+    "id": "copy-parallax-client-name",
+    "block": "Parallax",
+    "need": "client name",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-who-the-client-is",
+    "block": "LineReveal",
+    "need": "who the client is",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-what-the-client-sells-or-does",
+    "block": "LineReveal",
+    "need": "what the client sells or does",
+    "status": "open"
+  },
+  {
+    "id": "copy-pinscrub-who-visits-the-site-and-what-they-should-do-next",
+    "block": "PinScrub",
+    "need": "who visits the site and what they should do next",
+    "status": "open"
+  },
+  {
+    "id": "copy-magnetic-contact-address-for-the-site",
+    "block": "Magnetic",
+    "need": "contact address for the site",
+    "status": "open"
   }
 ]

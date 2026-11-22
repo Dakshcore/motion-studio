@@ -9,8 +9,8 @@ const body = Archivo({ variable: "--font-body", subsets: ["latin"], axes: ["wdth
 const mono = JetBrains_Mono({ variable: "--font-mono-face", weight: ["400", "500"], subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "phase1-check",
-  description: "",
+  title: "[CLIENT: client name]",
+  description: "A test fixture for the Phase 1 checks.",
   // Hidden from search engines until the site is published. See site.config.json.
   robots: site.indexable ? { index: true, follow: true } : { index: false, follow: false },
 };
