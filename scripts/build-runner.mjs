@@ -23,6 +23,7 @@ import { alive, buildConfig, buildDir, cleanEnv, head, killTree, readJson, root,
 import { activeJob, enqueue, ensureWorker, markFinished, markRunning, myTurn } from "./queue.mjs";
 import { syncPlaceholders } from "./placeholders.mjs";
 import { qaSite } from "./qa-check.mjs";
+import { visualCheck } from "./visual-diff.mjs";
 import { appendHistory, readOnly, readReview, scopeReport, setJobState, setStatus } from "./review-lib.mjs";
 
 const args = process.argv.slice(2);
@@ -134,7 +135,12 @@ else if (!markRunning(queueId, process.pid)) process.exit(0); // cancelled befor
 const config = buildConfig(kind);
 const started = new Date();
 fs.mkdirSync(dir, { recursive: true });
-// A fix keeps the last QA report on show until its own QA run replaces it.
+// A fix keeps the last QA report on show until its own QA run replaces it, and a copy of it
+// (qa-pre) for the visual half of the scope check.
+if (fixJob) {
+  for (const old of ["qa-pre", "scope-visual"]) fs.rmSync(path.join(dir, old), { recursive: true, force: true });
+  if (fs.existsSync(path.join(dir, "qa", "report.json"))) fs.cpSync(path.join(dir, "qa"), path.join(dir, "qa-pre"), { recursive: true });
+}
 for (const old of fixJob ? ["result.json", "pid", "started"] : ["result.json", "qa", "pid", "started"]) fs.rmSync(path.join(dir, old), { recursive: true, force: true });
 
 const status = {
@@ -253,6 +259,7 @@ function runClaude() {
 let blocksUsed = [];
 let placeholders = [];
 let preCommit = "";
+let visual = null;
 let postCommit = "";
 try {
   // One job at a time, across every site. The worker starts this file only on its turn.
@@ -319,6 +326,13 @@ try {
     const report = await qaSite(name, { build: true });
     status.qaPass = report.pass;
     if (report.error) status.notes.push(`QA: ${report.error}`);
+    if (fixJob) {
+      status.last = "Comparing the screenshots from before and after the fix";
+      save();
+      const flagged = readReview(name).fixJobs.find((j) => j.id === fixJob)?.flagged ?? [];
+      visual = await visualCheck(path.join(dir, "qa-pre"), path.join(dir, "qa"), flagged, path.join(dir, "scope-visual"));
+      if (!visual.ok) status.notes.push(`Visual check: ${visual.error}`);
+    }
     status.state = done;
   }
 } catch (e) {
@@ -349,7 +363,7 @@ try {
   try {
     appendHistory(name, result);
     if (fixJob) {
-      if (preCommit && postCommit) scopeReport(name, preCommit, postCommit, readReview(name).fixJobs.find((j) => j.id === fixJob)?.flagged ?? [], fixJob);
+      if (preCommit && postCommit) scopeReport(name, preCommit, postCommit, readReview(name).fixJobs.find((j) => j.id === fixJob)?.flagged ?? [], fixJob, visual);
       setJobState(name, fixJob, status.state);
       setStatus(name, "in-review", "in-review");
     } else if (status.state === "done" && !readOnly(name)) {

@@ -358,7 +358,7 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
 
       {/* ---------------------------------------------------------- scope of the last fix */}
       {state.scope ? (
-        <Section title="Last fix: scope" count={state.scope.warning ? `${state.scope.outside.length} outside` : "inside the flagged blocks"}>
+        <Section title="Last fix: scope" count={state.scope.warning ? `${state.scope.outside.length} outside, ${state.scope.visualWarnings?.length ?? 0} visual` : "inside the flagged blocks"}>
           {state.scope.warning ? (
             <p className="mb-4 border border-accent px-4 py-3 text-[15px] leading-[1.45] text-accent" data-scope-warning>
               Warning: the fix changed something outside the flagged blocks ({state.scope.flagged.join(", ") || "none"}). Check these before you approve.
@@ -377,6 +377,50 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
               </li>
             ))}
           </ul>
+          {state.scope.visual ? (
+            <div className="mt-8" data-scope-visual>
+              <p className="label mb-3">Before and after, by block</p>
+              {!state.scope.visual.ok ? <p className="mb-4 text-[15px] text-muted">{state.scope.visual.error}</p> : null}
+              {state.scope.visualWarnings?.length ? (
+                <ul className="mb-4 border border-accent px-4 py-3 text-[15px] leading-[1.45] text-accent" data-visual-warning>
+                  {state.scope.visualWarnings.map((w, i) => (
+                    <li key={i}>
+                      {w.block} was not flagged, but in {w.pass} {w.why}.
+                    </li>
+                  ))}
+                </ul>
+              ) : state.scope.visual.ok ? (
+                <p className="mb-4 text-[15px] text-muted">No unflagged block changed by more than {(state.scope.visual.threshold * 100).toFixed(1)}% of its pixels, and none moved without cause.</p>
+              ) : null}
+              {state.scope.visual.passes.flatMap((p) =>
+                p.blocks
+                  .filter((b) => b.changed && (b.before || b.after))
+                  .map((b) => (
+                    <figure key={`${p.id}-${b.key}`} className="mb-6 border-b border-line pb-6" data-visual-pair={b.block}>
+                      <figcaption className="mb-2 flex items-baseline gap-4 font-mono text-[13px]">
+                        <span>
+                          {b.block} <span className="text-muted">/ {p.id} / {(b.share * 100).toFixed(2)}% changed</span>
+                        </span>
+                        <Tag ok={!b.warn}>{b.flagged ? "flagged" : b.warn ? "not flagged" : "explained"}</Tag>
+                      </figcaption>
+                      <div className="grid grid-cols-2 gap-3">
+                        {(["before", "after"] as const).map((side) => (
+                          <div key={side}>
+                            <p className="mb-1 font-mono text-[12px] text-muted">{side}</p>
+                            {b[side] ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={`/new/shot?name=${name}&set=scope&file=${b[side]}&v=${encodeURIComponent(state.scope?.job ?? "")}`} alt={`${b.block} ${side} the fix`} className="max-h-[420px] w-full border border-line object-contain object-top" />
+                            ) : (
+                              <p className="text-[13px] text-muted">Not on the page.</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </figure>
+                  )),
+              )}
+            </div>
+          ) : null}
           <p className="mt-4 max-w-[70ch] text-[13px] leading-[1.5] text-muted">{state.scope.limits}</p>
         </Section>
       ) : null}

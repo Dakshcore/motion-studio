@@ -35,8 +35,11 @@ export type ReviewState = {
   gates: { qaPass: boolean; openPlaceholders: number; openNotes: number; reasons: string[]; canApprove: boolean };
   job: { kind?: string; state: string; phase: string; turns: number; cost: number; last: string; reason?: string; limits?: { maxTurns: number; maxCostUsd: number; maxMinutes: number } } | null;
   jobRunning: boolean;
-  scope: { job: string; flagged: string[]; changes: Change[]; outside: Change[]; warning: boolean; limits: string } | null;
+  scope: { job: string; flagged: string[]; changes: Change[]; outside: Change[]; warning: boolean; limits: string; visual?: Visual | null; visualWarnings?: { pass: string; block: string; key: string; share: number; why: string }[] } | null;
 };
+
+export type VisualBlock = { key: string; block: string; share: number; flagged: boolean; changed: boolean; warn: boolean; why: string; before: string; after: string };
+export type Visual = { ok: boolean; error: string; threshold: number; passes: { id: string; error?: string; blocks: VisualBlock[] }[] };
 
 export type Answer = { ok: boolean; error?: string };
 

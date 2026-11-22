@@ -9,6 +9,7 @@
 // A site made before the publish gate (no site.config.json) is read-only here.
 import fs from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 import { buildDir, git, readJson, siteDir, writeJson } from "./lib.mjs";
 import { scan, syncPlaceholders } from "./placeholders.mjs";
 
@@ -131,22 +132,59 @@ export function diffSummary(name, base) {
 const IGNORED = new Set(["brief.md", "placeholders.json", "review.json"]);
 const IMPORT_LINE = /^\s*(import\b.*|\}\s*from\s.*|[A-Za-z0-9_$,\s]+,?|)$/;
 
-/* Which block each line of a page file belongs to: the block whose tag opens last before it. */
-function owners(text, blocks) {
+/*
+  Which blocks each line of a page file sits in. The file is parsed with the TypeScript
+  compiler, so each block has the exact first and last line of its JSX element. A line
+  inside nested blocks gets the whole path, outermost first. A line in no block is "page".
+  Returns (line) => { label: "Outer > Inner", names: ["Outer", "Inner"] }.
+*/
+export function blockSpans(text, blocks, fileName = "page.tsx") {
+  const wanted = new Set(blocks);
+  const spans = [];
+  const kind = /\.jsx?$/.test(fileName) ? ts.ScriptKind.JSX : ts.ScriptKind.TSX;
+  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, kind);
+  const lineOf = (pos) => source.getLineAndCharacterOfPosition(pos).line + 1;
+  const visit = (node, outer) => {
+    let pathHere = outer;
+    const tag = ts.isJsxElement(node) ? node.openingElement.tagName : ts.isJsxSelfClosingElement(node) ? node.tagName : null;
+    if (tag) {
+      const name = tag.getText(source).split(".").pop();
+      if (wanted.has(name)) {
+        pathHere = [...outer, name];
+        spans.push({ start: lineOf(node.getStart(source)), end: lineOf(node.getEnd() - 1), names: pathHere });
+      }
+    }
+    ts.forEachChild(node, (child) => visit(child, pathHere));
+  };
+  visit(source, []);
+  return (line) => {
+    // The innermost element that holds the line is the one with the longest path.
+    let best = null;
+    for (const span of spans) if (span.start <= line && line <= span.end && (!best || span.names.length > best.names.length)) best = span;
+    return best ? { label: best.names.join(" > "), names: best.names } : { label: "page", names: ["page"] };
+  };
+}
+
+/* Files the compiler cannot read (MDX): the block whose tag opens last before the line. */
+function tagOwners(text, blocks) {
   const tags = [];
   for (const block of blocks) {
     for (const m of text.matchAll(new RegExp(`<${block}[\\s/>]`, "g"))) tags.push({ line: text.slice(0, m.index).split("\n").length, block });
   }
-  tags.sort((a, b) => a.line - b.line);
-  return (line) => tags.filter((t) => t.line <= line).pop()?.block ?? "page";
+  tags.sort((x, y) => x.line - y.line);
+  return (line) => {
+    const block = tags.filter((x) => x.line <= line).pop()?.block ?? "page";
+    return { label: block, names: [block] };
+  };
 }
 
 /**
  * Compares two commits and says which blocks the changes sit in. `flagged` is the list of
  * blocks the fix was asked to touch ("page" stands for anything outside a block).
+ * `visual` is the result of visualCheck (scripts/visual-diff.mjs), or null when it did not run.
  * This is advice, not proof: see `limits` in the report.
  */
-export function scopeReport(name, pre, post, flagged, job = "") {
+export function scopeReport(name, pre, post, flagged, job = "", visual = null) {
   const prefix = `sites/${name}/`;
   const blocks = scan(siteDir(name)).blocksUsed;
   const allBlocks = (() => {
@@ -177,23 +215,26 @@ export function scopeReport(name, pre, post, flagged, job = "") {
     const after = git("show", `${post}:${full}`);
     const text = after.status === 0 ? after.stdout : "";
     const lines = text.split("\n");
-    const ownerOf = owners(text, allBlocks);
+    const exact = /\.(tsx|jsx)$/.test(file);
+    const ownerOf = exact ? blockSpans(text, allBlocks, file) : tagOwners(text, allBlocks);
     const hunks = git("diff", "-U0", pre, post, "--", full);
     const seen = new Map();
     for (const m of (hunks.stdout || "").matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
       const start = Math.max(1, Number(m[1]));
       const count = m[2] === undefined ? 1 : Number(m[2]);
       const end = count === 0 ? start : start + count - 1;
-      const onlyImports = count > 0 && lines.slice(start - 1, end).every((l) => IMPORT_LINE.test(l)) && ownerOf(start) === "page";
+      const onlyImports = count > 0 && lines.slice(start - 1, end).every((l) => IMPORT_LINE.test(l)) && ownerOf(start).label === "page";
       for (let line = start; line <= end; line++) {
-        const block = onlyImports ? "imports" : ownerOf(line);
-        const range = seen.get(block);
-        if (range) range[1] = line;
-        else seen.set(block, [start, line]);
+        const owner = onlyImports ? { label: "imports", names: ["imports"] } : ownerOf(line);
+        const range = seen.get(owner.label);
+        if (range) range.last = line;
+        else seen.set(owner.label, { first: line, last: line, names: owner.names });
       }
     }
-    for (const [block, [a, b]] of seen) {
-      changes.push({ file, block, lines: a === b ? String(a) : `${a}-${b}`, inScope: block === "imports" || flaggedSet.has(block), why: "" });
+    for (const [block, range] of seen) {
+      // A line inside nested blocks is in scope when any block on its path was flagged.
+      const inScope = block === "imports" || range.names.some((n) => flaggedSet.has(n));
+      changes.push({ file, block, path: range.names, lines: range.first === range.last ? String(range.first) : `${range.first}-${range.last}`, inScope, why: exact ? "" : "matched by tag order, not parsed" });
     }
   }
 
@@ -207,11 +248,15 @@ export function scopeReport(name, pre, post, flagged, job = "") {
     flagged: [...flaggedSet],
     changes,
     outside,
-    warning: outside.length > 0,
+    visual,
+    visualWarnings: visual?.warnings ?? [],
+    warning: outside.length > 0 || (visual?.warnings?.length ?? 0) > 0,
     limits:
-      "Advice only. A changed line is given to the block whose tag opens last before it in the file, so text after a block closes, " +
-      "and blocks nested in other blocks, can be given to the wrong block. Changes to shared files (CSS, layout) count as \"page\". " +
-      "A note with no block tag flags \"page\". It does not judge whether a change inside a flagged block was the one asked for.",
+      "Advice only. Source: each changed line of a .tsx or .jsx file is given to the JSX element of the block it sits in, read with the " +
+      "TypeScript compiler; a line inside nested blocks is in scope when any block on its path was flagged. Changes to shared files " +
+      "(CSS, layout) count as \"page\". A note with no block tag flags \"page\". Visual: each block's box is compared in the QA " +
+      "screenshots from before and after the fix. Animated blocks (shaders, video) can differ between two runs with no change at all, " +
+      "and a block with no box in the QA report is not compared. Neither check judges whether a change inside a flagged block was the one asked for.",
   };
   writeJson(path.join(buildDir(name), "scope-report.json"), report);
   return report;

@@ -144,10 +144,12 @@ export function readBuild(name: string): BuildStatus {
 }
 
 /** A QA screenshot of a site, or null. Only names the gate itself writes are accepted. */
-export function readShot(name: string, file: string): Buffer | null {
-  if (!validSiteName(name) || !/^[a-z0-9-]{1,40}\.png$/.test(file)) return null;
+export function readShot(name: string, file: string, set = "qa"): Buffer | null {
+  if (!validSiteName(name) || !/^[a-z0-9-]{1,80}\.png$/.test(file)) return null;
+  // "qa" is the last QA run, "scope" the before and after pictures of the last fix.
+  const folder = set === "scope" ? "scope-visual" : "qa";
   try {
-    return fs.readFileSync(path.join(buildDir(name), "qa", file));
+    return fs.readFileSync(path.join(buildDir(name), folder, file));
   } catch {
     return null;
   }
