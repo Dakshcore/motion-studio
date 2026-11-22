@@ -8,6 +8,16 @@
       "y": 22.99,
       "text": "Change the second line in this panel from \"Hand-pressed.\" to \"Pressed by hand.\" Change nothing else.",
       "block": "ClipReveal",
+      "resolved": true,
+      "resolvedAt": "2026-11-22T03:58:18.790Z"
+    },
+    {
+      "id": "note-mwrb4c1ocp",
+      "pass": "desktop-reduce",
+      "x": 50,
+      "y": 97.5,
+      "text": "Test content supplied for this fixture: the contact address is press@phase2-check.test. Replace the contact placeholder line with it and make the sample pack button a mailto link to it.",
+      "block": "Magnetic",
       "resolved": false
     }
   ],
@@ -27,6 +37,14 @@
     {
       "ts": "2026-11-22T03:57:18.707Z",
       "action": "fixes-requested"
+    },
+    {
+      "ts": "2026-11-22T03:58:00.237Z",
+      "action": "in-review"
+    },
+    {
+      "ts": "2026-11-22T03:58:29.963Z",
+      "action": "fixes-requested"
     }
   ],
   "fixJobs": [
@@ -44,13 +62,23 @@
     {
       "id": "fix-mwrb2tbmyn",
       "ts": "2026-11-22T03:57:18.707Z",
-      "state": "running",
+      "state": "done",
       "flagged": [
         "brief",
         "Magnetic",
         "ClipReveal"
       ],
       "pid": 46752
+    },
+    {
+      "id": "fix-mwrb4cazdi",
+      "ts": "2026-11-22T03:58:29.963Z",
+      "state": "running",
+      "flagged": [
+        "brief",
+        "Magnetic"
+      ],
+      "pid": 43320
     }
   ]
 }
