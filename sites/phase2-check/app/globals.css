@@ -17,7 +17,8 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-accent: var(--accent);
-  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-sans: var(--font-body), serif;
+  --font-display: var(--font-display), serif;
   --font-mono: var(--font-mono-face), ui-monospace, monospace;
 }
 
@@ -40,9 +41,10 @@ body {
 
 @layer components {
   .display {
-    font-variation-settings: "wdth" 125;
-    font-weight: 800;
-    letter-spacing: -0.03em;
+    font-family: var(--font-display);
+    font-variation-settings: "SOFT" 60, "WONK" 1;
+    font-weight: 560;
+    letter-spacing: -0.01em;
   }
   .label {
     font-family: var(--font-mono);

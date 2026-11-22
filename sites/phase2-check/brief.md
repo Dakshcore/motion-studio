@@ -35,5 +35,18 @@ Sentence: A short one-page test site for a made-up letterpress print studio, use
 - Launch date: not set
 
 ## Open items
-- A line that reads [CLIENT: ...] is a fact the client has not given yet. It is listed in placeholders.json. Do not fill it with a guess.
-- Nothing is built yet. Build from this brief, then list what is still a placeholder here.
+Built: hero, intro, a hand-set/inked/pressed process story (PinScrub, the signature moment),
+and a sample-pack call to action. Typeface (Fraunces display, Newsreader body, JetBrains Mono
+labels) and supporting motion (ShaderFill grain background, ClipReveal, LineReveal, Magnetic)
+were chosen to fit "quiet, tactile, careful" since the brief left them not set. Colours were
+already set in the brief and carried through unchanged. Motion was not checked by eye — no
+browser available in this run.
+
+Still a placeholder or a guess:
+- Contact address for the site: `[CLIENT: contact address for the site]` — appears under the
+  call-to-action button and is where the CTA should link. Tracked in placeholders.json
+  (`brief-contact`).
+- Domain, Vercel project owner, and launch date are still "not set" in this brief and were not
+  needed to build the page.
+- The process-story beats in the PinScrub section are first-draft studio-craft copy, not a
+  client-supplied fact — worth a client read before launch.

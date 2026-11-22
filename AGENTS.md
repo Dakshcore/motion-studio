@@ -19,6 +19,7 @@ A private workspace for building motion-heavy client sites. Nothing here is publ
 - `npm run qa -- <name>`: build the site, run the QA gate (desktop and iPhone 13, motion on and reduced), write `sites/<name>/.studio-build/qa/`.
 - `npm run placeholders -- <name> [--resolve <id>]`: list or close entries in `sites/<name>/placeholders.json`.
 - `npm run publish -- <name> --confirm`: the only way a site goes public. Add `--dry-run` to check without deploying.
+- `npm run review -- <command> <name>`: the review desk as a command (`state`, `note-add`, `note-resolve`, `placeholder-resolve`, `approve`, `request-fixes`). The page `http://localhost:3300/review/<name>` calls the same script.
 
 ## Safety rules (Phase 1)
 
@@ -26,7 +27,17 @@ A private workspace for building motion-heavy client sites. Nothing here is publ
 - The hooks in `studio/hooks/` deny writes outside the site folder, writes to `.studio-build` and `site.config.json`, and any command other than `npm run build` or `npm run lint`.
 - Status is `sites/<name>/.studio-build/status.json`. Every run ends with `result.json`.
 - Never invent client content. A missing fact is written as `[CLIENT: what is needed]` and listed in `placeholders.json`. `studio/motion/slots.json` says what content each block needs.
-- Every site is noindex until published: `site.config.json` holds `"indexable": false`, read by `app/layout.tsx` and `app/robots.ts`. Only `npm run publish` changes it. Publish refuses without `--confirm`, a passing QA report newer than the source, and a fully resolved `placeholders.json`.
+- Every site is noindex until published: `site.config.json` holds `"indexable": false`, read by `app/layout.tsx` and `app/robots.ts`. Only `npm run publish` changes it. Publish refuses without `--confirm`, a passing QA report newer than the source, a fully resolved `placeholders.json`, and an approval in `review.json`.
+
+## Review and fix passes (Phase 2)
+
+- Every block's root element carries `data-block="<BlockName>"`, and its key content elements carry `data-final`. Keep both when editing a block. `SmoothScroll` renders no element, so it has neither.
+- `sites/<name>/review.json` holds the status (`draft`, `in-review`, `fixes-requested`, `approved`, `published`), the notes pinned on QA screenshots, every status change with its time, and the fix jobs. The unattended agent cannot write `review.json` or `placeholders.json`.
+- Approve needs a passing QA report, no open placeholder and no open note. Publish also needs the status `approved`.
+- Request Fixes writes `.studio-build/fix-brief.md` (failing QA items, open placeholders, open notes) and starts a fix pass: `build-runner.mjs <name> --fix <jobId>`. Same locks and hooks as a build, with the smaller `fix` limits in `studio/build-config.json`. It commits "pre-fix" and "post-fix" snapshots, runs the QA gate again, appends to `.studio-build/history.json`, and writes `.studio-build/scope-report.json`.
+- The scope report is advice. It warns when a fix changed something outside the flagged blocks. It does not block anything.
+- One job (build or fix) runs at a time across all sites: `studio/.worker-lock.json`. A second job waits.
+- A site without `site.config.json` (made before the publish gate) is read-only on the review page.
 
 ## How a site gets made
 
