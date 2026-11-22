@@ -1,0 +1,37 @@
+{
+  "status": "fixes-requested",
+  "notes": [
+    {
+      "id": "note-mwraywgf4j",
+      "pass": "desktop-motion",
+      "x": 73.83,
+      "y": 22.99,
+      "text": "Change the second line in this panel from \"Hand-pressed.\" to \"Pressed by hand.\" Change nothing else.",
+      "block": "ClipReveal",
+      "resolved": false
+    }
+  ],
+  "approvals": [
+    {
+      "ts": "2026-11-22T03:53:26.138Z",
+      "action": "in-review"
+    },
+    {
+      "ts": "2026-11-22T03:54:33.075Z",
+      "action": "fixes-requested"
+    }
+  ],
+  "fixJobs": [
+    {
+      "id": "fix-mwraz9ir6a",
+      "ts": "2026-11-22T03:54:33.075Z",
+      "state": "running",
+      "flagged": [
+        "brief",
+        "Magnetic",
+        "ClipReveal"
+      ],
+      "pid": 38776
+    }
+  ]
+}
