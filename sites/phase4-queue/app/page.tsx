@@ -32,7 +32,6 @@ export default function Home() {
           <div className="h-full origin-left bg-accent" style={{ transform: "scaleX(var(--p))" }} />
         </div>
       </PinScrub>
-      <p className="sr-only">Added after the block by the stub.</p>
 
       <section className="flex h-[80svh] items-center justify-center">
         <Magnetic className="inline-block p-10">
