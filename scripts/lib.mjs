@@ -94,12 +94,36 @@ export const head = () => {
   return r.status === 0 ? r.stdout.trim() : "";
 };
 
-/** Commits everything as a snapshot. Returns "" or the reason it could not. */
+/**
+ * Commits one site's folder as a snapshot, and nothing else. Work in progress elsewhere in
+ * the repository, staged or not, is left exactly as it was. Returns "" or the reason it
+ * could not.
+ */
 export function snapshot(label, name) {
   const top = git("rev-parse", "--show-toplevel");
   if (top.status !== 0 || path.resolve(top.stdout.trim()) !== path.resolve(root)) return "motion-studio is not its own git repository.";
-  const add = git("add", "-A");
+  const site = `sites/${name}`;
+  const message = `${label} ${name} ${new Date().toISOString()}`;
+  const add = git("add", "-A", "--", site);
   if (add.status !== 0) return (add.stderr || "git add failed").trim();
-  const commit = git("commit", "--allow-empty", "-q", "-m", `${label} ${name} ${new Date().toISOString()}`);
-  return commit.status === 0 ? "" : (commit.stderr || commit.stdout || "git commit failed").trim();
+  // "--only" commits the named folder and ignores whatever else is staged. Git refuses
+  // that form when the folder has no change, so an unchanged site gets an empty commit
+  // made from HEAD's own tree: the label still has to be findable in the log.
+  const changed = git("diff", "--cached", "--quiet", "HEAD", "--", site).status !== 0;
+  if (changed) {
+    const commit = git("commit", "-q", "--only", "-m", message, "--", site);
+    return commit.status === 0 ? "" : (commit.stderr || commit.stdout || "git commit failed").trim();
+  }
+  const tree = git("rev-parse", "HEAD^{tree}");
+  const made = tree.status === 0 ? git("commit-tree", tree.stdout.trim(), "-p", "HEAD", "-m", message) : tree;
+  if (made.status !== 0) return (made.stderr || "git commit-tree failed").trim();
+  const moved = git("update-ref", "-m", `snapshot: ${message}`, "HEAD", made.stdout.trim());
+  return moved.status === 0 ? "" : (moved.stderr || "git update-ref failed").trim();
+}
+
+/** Uncommitted files outside one site's folder: ["M studio/app/page.tsx", ...]. */
+export function dirtyOutside(name) {
+  const r = git("status", "--porcelain", "--", ".", `:(exclude)sites/${name}`);
+  if (r.status !== 0) return [];
+  return r.stdout.split("\n").filter(Boolean).map((line) => `${line.slice(0, 2).trim()} ${line.slice(3)}`);
 }

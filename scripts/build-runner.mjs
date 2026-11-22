@@ -19,7 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { spawn } from "node:child_process";
-import { alive, buildConfig, buildDir, cleanEnv, head, killTree, readJson, root, siteDir, snapshot, validName, writeJson } from "./lib.mjs";
+import { alive, buildConfig, buildDir, cleanEnv, dirtyOutside, head, killTree, readJson, root, siteDir, snapshot, validName, writeJson } from "./lib.mjs";
 import { activeJob, enqueue, ensureWorker, markFinished, markRunning, myTurn } from "./queue.mjs";
 import { syncPlaceholders } from "./placeholders.mjs";
 import { qaSite } from "./qa-check.mjs";
@@ -262,6 +262,7 @@ function runClaude() {
 let blocksUsed = [];
 let placeholders = [];
 let preCommit = "";
+let outside = [];
 let visual = null;
 let postCommit = "";
 try {
@@ -279,6 +280,10 @@ try {
   save();
   if (fixJob) setJobState(name, fixJob, "running");
 
+  // Work in progress elsewhere in the repository is not part of this job. It is left alone
+  // and listed in the result.
+  outside = dirtyOutside(name);
+  if (outside.length) status.notes.push(`${outside.length} uncommitted file${outside.length === 1 ? "" : "s"} outside the site: left alone, not in the snapshots.`);
   const pre = snapshot(`pre-${kind}`, name);
   if (pre) status.notes.push(`No pre-${kind} snapshot: ${pre}`);
   preCommit = head();
@@ -352,6 +357,7 @@ try {
     job: fixJob,
     pre: preCommit,
     post: postCommit,
+    outsideUncommitted: outside,
     state: status.state,
     reason: status.reason,
     blocksUsed,

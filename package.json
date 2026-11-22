@@ -15,6 +15,8 @@
     "publish": "node scripts/publish.mjs",
     "review": "node scripts/review.mjs",
     "migrate": "node scripts/migrate-site.mjs",
+    "rollback": "node scripts/rollback.mjs",
+    "queue": "node scripts/queue.mjs",
     "content-request": "node scripts/content.mjs request",
     "content-import": "node scripts/content.mjs import"
   },
