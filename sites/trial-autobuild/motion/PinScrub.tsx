@@ -41,7 +41,7 @@ export function PinScrub({ children, length = 2, onProgress, className }: Props)
   );
 
   return (
-    <div ref={ref} className={className} style={{ ["--p" as string]: 1 }}>
+    <div ref={ref} data-block="PinScrub" data-final className={className} style={{ ["--p" as string]: 1 }}>
       {children}
     </div>
   );

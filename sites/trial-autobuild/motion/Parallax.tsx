@@ -29,7 +29,7 @@ export function Parallax({ children, speed = -0.2, className }: Props) {
   );
 
   return (
-    <div ref={ref} className={className} style={{ willChange: "transform" }}>
+    <div ref={ref} data-block="Parallax" className={className} style={{ willChange: "transform" }}>
       {children}
     </div>
   );

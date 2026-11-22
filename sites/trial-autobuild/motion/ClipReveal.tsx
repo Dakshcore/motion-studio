@@ -36,7 +36,7 @@ export function ClipReveal({ children, from = "bottom", duration = 1.2, classNam
   );
 
   return (
-    <div ref={ref} className={`overflow-hidden ${className ?? ""}`}>
+    <div ref={ref} data-block="ClipReveal" data-final className={`overflow-hidden ${className ?? ""}`}>
       {children}
     </div>
   );

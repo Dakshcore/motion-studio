@@ -52,7 +52,7 @@ export function LineReveal({
   );
 
   return (
-    <Tag ref={ref} data-reveal className={className}>
+    <Tag ref={ref} data-block="LineReveal" data-final data-reveal className={className}>
       {children}
     </Tag>
   );

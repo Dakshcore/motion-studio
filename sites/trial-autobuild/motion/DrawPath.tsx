@@ -44,7 +44,7 @@ export function DrawPath({
   });
 
   return (
-    <div ref={ref} className={className} aria-hidden="true">
+    <div ref={ref} data-block="DrawPath" className={className} aria-hidden="true">
       <svg viewBox={viewBox} className="block w-full overflow-visible">
         <path d={d} fill="none" stroke={ghost} strokeWidth={strokeWidth} />
         <path data-line d={d} fill="none" stroke={stroke} strokeWidth={strokeWidth} />

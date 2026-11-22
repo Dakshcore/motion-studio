@@ -69,6 +69,7 @@ export function VideoScrub({ src, poster, length = 3, children, className = "" }
   return (
     <section
       ref={ref}
+      data-block="VideoScrub"
       className={`relative ${className}`}
       style={{ height: reduced ? "100svh" : `${(length + 1) * 100}svh`, ["--p" as string]: 0 }}
     >
@@ -83,8 +84,9 @@ export function VideoScrub({ src, poster, length = 3, children, className = "" }
           preload="none"
           aria-hidden="true"
           tabIndex={-1}
+          data-final
         />
-        <div className="relative h-full">{children}</div>
+        <div className="relative h-full" data-final>{children}</div>
       </div>
     </section>
   );

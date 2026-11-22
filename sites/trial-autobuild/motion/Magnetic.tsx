@@ -37,7 +37,7 @@ export function Magnetic({ children, strength = 0.35, className = "inline-block 
   );
 
   return (
-    <span ref={ref} className={className}>
+    <span ref={ref} data-block="Magnetic" data-final className={className}>
       {children}
     </span>
   );

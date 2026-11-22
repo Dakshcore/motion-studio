@@ -47,6 +47,7 @@ export function VideoHero({ src, poster, webm, className = "absolute inset-0" }:
   return (
     <video
       ref={ref}
+      data-block="VideoHero"
       className={`${className} h-full w-full object-cover`}
       poster={poster}
       muted

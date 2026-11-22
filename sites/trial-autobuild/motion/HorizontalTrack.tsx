@@ -35,8 +35,8 @@ export function HorizontalTrack({ children, className = "", trackClassName = "" 
   });
 
   return (
-    <section ref={ref} data-track className={`h-[100svh] overflow-hidden ${className}`}>
-      <div className={`flex h-full w-max ${trackClassName}`}>{children}</div>
+    <section ref={ref} data-block="HorizontalTrack" data-track className={`h-[100svh] overflow-hidden ${className}`}>
+      <div data-final className={`flex h-full w-max ${trackClassName}`}>{children}</div>
     </section>
   );
 }
