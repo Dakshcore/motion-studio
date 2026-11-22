@@ -1,0 +1,358 @@
+/*
+  The list of motion blocks. One entry per file in /motion. The gallery, the block pages and
+  the docs all read from here, so a new block is: the component, a demo, and one entry.
+*/
+
+export type Group = "Scroll" | "Type" | "Pointer" | "Shader" | "3D" | "Video";
+
+export type Block = {
+  slug: string;
+  name: string;
+  group: Group;
+  /** One plain sentence: what the visitor sees. */
+  summary: string;
+  /** When to reach for it on a client site. */
+  useFor: string;
+  usage: string;
+  /** name, default, note */
+  props: Array<[string, string, string]>;
+};
+
+export const groups: Group[] = ["Scroll", "Type", "Pointer", "Shader", "3D", "Video"];
+
+export const blocks: Block[] = [
+  {
+    slug: "smooth-scroll",
+    name: "SmoothScroll",
+    group: "Scroll",
+    summary: "The whole page glides instead of stepping.",
+    useFor: "Every site. Mount it once in the root layout.",
+    usage: `import { SmoothScroll } from "@/motion";
+
+// app/layout.tsx, inside <body>
+<SmoothScroll />`,
+    props: [["lerp", "0.1", "Lower is floatier, higher is tighter."]],
+  },
+  {
+    slug: "pin-scrub",
+    name: "PinScrub",
+    group: "Scroll",
+    summary: "A section holds still while scroll drives one number from 0 to 1.",
+    useFor: "The signature moment: a product turn, a counter, a step-by-step story.",
+    usage: `import { PinScrub } from "@/motion";
+
+<PinScrub length={2} className="h-[100svh]">
+  {/* children read the number from CSS */}
+  <div style={{ transform: "scaleX(var(--p))" }} />
+</PinScrub>`,
+    props: [
+      ["length", "2", "Screen heights the section stays pinned."],
+      ["onProgress", "none", "Callback with the number, for text readouts."],
+      ["className", "none", "Give it a height, usually h-[100svh]."],
+    ],
+  },
+  {
+    slug: "horizontal-track",
+    name: "HorizontalTrack",
+    group: "Scroll",
+    summary: "Scrolling down moves a row of panels sideways.",
+    useFor: "Work samples, a process in steps, a gallery of rooms.",
+    usage: `import { HorizontalTrack } from "@/motion";
+
+<HorizontalTrack>
+  <article className="w-[80vw] shrink-0">One</article>
+  <article className="w-[80vw] shrink-0">Two</article>
+</HorizontalTrack>`,
+    props: [
+      ["children", "required", "Panels. Each needs a width and shrink-0."],
+      ["trackClassName", "none", "Classes for the moving row."],
+    ],
+  },
+  {
+    slug: "draw-path",
+    name: "DrawPath",
+    group: "Scroll",
+    summary: "A line draws itself as it crosses the screen, with a dot on its tip.",
+    useFor: "Routes, timelines, signatures, connecting two sections.",
+    usage: `import { DrawPath } from "@/motion";
+
+<DrawPath
+  viewBox="0 0 1200 240"
+  d="M 8 200 C 220 200, 260 40, 460 40 S 700 200, 900 150 S 1120 30, 1192 30"
+/>`,
+    props: [
+      ["d", "required", "SVG path data, from Figma or by hand."],
+      ["viewBox", "required", "The box the path was drawn in."],
+      ["dot", "true", "Dot that rides the tip."],
+      ["stroke / ghost / accent", "currentColor", "Line, faint track and dot colours."],
+    ],
+  },
+  {
+    slug: "parallax",
+    name: "Parallax",
+    group: "Scroll",
+    summary: "A layer drifts slower or faster than the page, which reads as depth.",
+    useFor: "Layered heroes, big background type, cut-out images.",
+    usage: `import { Parallax } from "@/motion";
+
+<Parallax speed={-0.3}>
+  <img src="/layer.png" alt="" />
+</Parallax>`,
+    props: [["speed", "-0.2", "Drift as a share of the layer's height. Negative moves up."]],
+  },
+  {
+    slug: "clip-reveal",
+    name: "ClipReveal",
+    group: "Scroll",
+    summary: "An image is uncovered by a wipe while it settles from a slight zoom.",
+    useFor: "Every large image or video. It makes plain media feel placed.",
+    usage: `import { ClipReveal } from "@/motion";
+
+<ClipReveal from="bottom" className="aspect-[4/5]">
+  <img src="/photo.jpg" alt="..." className="h-full w-full object-cover" />
+</ClipReveal>`,
+    props: [
+      ["from", "bottom", "Edge the wipe starts at: bottom, top, left, right."],
+      ["duration", "1.2", "Seconds."],
+    ],
+  },
+  {
+    slug: "morph-shape",
+    name: "MorphShape",
+    group: "Scroll",
+    summary: "One SVG shape turns into the next.",
+    useFor: "A logo mark or icon that changes with the story.",
+    usage: `import { MorphShape } from "@/motion";
+
+<MorphShape shapes={[circle, square, star]} mode="scrub" className="size-64 text-accent" />`,
+    props: [
+      ["shapes", "required", "Two or more path d strings in the same viewBox."],
+      ["viewBox", "0 0 100 100", "The box the paths are drawn in."],
+      ["mode", "scrub", "scrub follows scroll, loop cycles."],
+      ["duration", "1.4", "Seconds per shape in loop mode."],
+      ["fill", "currentColor", "Fill colour."],
+      ["stroke", "none", "Outline colour."],
+      ["label", "none", "Describe the picture if it carries meaning."],
+    ],
+  },
+  {
+    slug: "line-reveal",
+    name: "LineReveal",
+    group: "Type",
+    summary: "Text rises line by line out of a mask.",
+    useFor: "Headlines and short paragraphs. Not long body text.",
+    usage: `import { LineReveal } from "@/motion";
+
+<LineReveal as="h1" trigger="load">One value moves the whole page.</LineReveal>
+<LineReveal>Paragraphs reveal when they scroll into view.</LineReveal>`,
+    props: [
+      ["as", "p", "Tag to render. Keep headings as headings."],
+      ["trigger", "scroll", "scroll or load."],
+      ["duration", "0.6", "Seconds per line."],
+      ["stagger", "0.1", "Seconds between lines."],
+      ["delay", "0", "Seconds before the first line."],
+    ],
+  },
+  {
+    slug: "char-reveal",
+    name: "CharReveal",
+    group: "Type",
+    summary: "A headline whose letters rise one by one out of a mask.",
+    useFor: "One short line of display type. Use LineReveal for paragraphs.",
+    usage: `import { CharReveal } from "@/motion";
+
+<CharReveal as="h1" trigger="load">Letter by letter</CharReveal>
+<CharReveal trigger="scrub" from="center">Tied to the scroll</CharReveal>`,
+    props: [
+      ["as", "h2", "Tag to render."],
+      ["trigger", "scroll", "scroll, load or scrub."],
+      ["from", "start", "start, center, end or random."],
+      ["duration", "0.8", "Seconds per letter."],
+      ["stagger", "0.03", "Seconds between letters."],
+      ["delay", "0", "Seconds before the first letter."],
+    ],
+  },
+  {
+    slug: "scramble-text",
+    name: "ScrambleText",
+    group: "Type",
+    summary: "Text settles out of random characters, left to right.",
+    useFor: "Short labels, numbers and nav links in a monospace or wide face.",
+    usage: `import { ScrambleText } from "@/motion";
+
+<ScrambleText as="p" text="Index 01 / Studio" trigger="load" />
+<ScrambleText text="Contact" trigger="hover" />`,
+    props: [
+      ["text", "required", "The final text. Plain text only."],
+      ["as", "span", "Tag to render."],
+      ["trigger", "scroll", "scroll, load or hover."],
+      ["chars", "upperCase", "Characters used while it settles, e.g. 01."],
+      ["duration", "1.2", "Seconds."],
+      ["delay", "0", "Seconds before it starts."],
+    ],
+  },
+  {
+    slug: "magnetic",
+    name: "Magnetic",
+    group: "Pointer",
+    summary: "A button leans toward the pointer and springs back.",
+    useFor: "The one main call to action. Not every link.",
+    usage: `import { Magnetic } from "@/motion";
+
+<Magnetic>
+  <a href="/contact">Start a project</a>
+</Magnetic>`,
+    props: [
+      ["strength", "0.35", "Share of the pointer offset the child follows."],
+      ["className", "inline-block p-3", "Hit area around the child."],
+    ],
+  },
+  {
+    slug: "tilt",
+    name: "Tilt",
+    group: "Pointer",
+    summary: "A card tilts in 3D toward the pointer.",
+    useFor: "Product cards, posters, anything that should feel like an object.",
+    usage: `import { Tilt } from "@/motion";
+
+<Tilt max={10}>
+  <article>...</article>
+</Tilt>`,
+    props: [["max", "10", "Largest tilt in degrees."]],
+  },
+  {
+    slug: "shader-fill",
+    name: "ShaderFill",
+    group: "Shader",
+    summary: "A moving shader background: colour mesh, grainy wave, light rays or a smoke ring.",
+    useFor: "A hero or section background that must stay light. No 3D engine is loaded.",
+    usage: `import { ShaderFill } from "@/motion";
+
+<section className="relative h-[100svh]">
+  <ShaderFill kind="mesh" colors={["#0f0f0d", "#ff5b24", "#eceae2"]} />
+  <h1 className="relative">Real HTML on top</h1>
+</section>`,
+    props: [
+      ["kind", "mesh", "mesh, grain, rays or smoke."],
+      ["colors", "ground, main, highlight", "Three hex colours from the brief."],
+      ["speed", "1", "Drift speed."],
+      ["className", "absolute inset-0", "Size and position."],
+    ],
+  },
+  {
+    slug: "shader-hero",
+    name: "ShaderHero",
+    group: "3D",
+    summary: "A flowing gradient drawn by a shader, pushed by the pointer and shifted by scroll.",
+    useFor: "A hero background when the client has no strong photography.",
+    usage: `import { ShaderHero } from "@/motion/ShaderHero";
+
+<section className="relative h-[100svh]">
+  <ShaderHero colors={["#0f0f0d", "#ff5b24", "#eceae2"]} />
+  <h1 className="relative">Real HTML on top</h1>
+</section>`,
+    props: [
+      ["colors", "ground, main, highlight", "Three hex colours from the brief."],
+      ["speed", "1", "Flow speed."],
+      ["grain", "0.06", "Film grain, 0 to about 0.15."],
+      ["className", "absolute inset-0", "Size and position."],
+    ],
+  },
+  {
+    slug: "shard-scene",
+    name: "ShardScene",
+    group: "3D",
+    summary: "A 3D sculpture breaks into shards as you scroll, and the camera follows the pointer.",
+    useFor: "The signature moment of a brand or product site. One per site.",
+    usage: `import { ShardScene } from "@/motion/ShardScene";
+
+<ShardScene length={2} color="#eceae2" accent="#ff5b24">
+  <h2 style={{ opacity: "calc(1 - var(--p) * 2)" }}>Whole</h2>
+</ShardScene>`,
+    props: [
+      ["length", "2", "Screen heights the scene is held."],
+      ["color", "#eceae2", "Body colour."],
+      ["accent", "#ff5b24", "Rim light and highlighted shards."],
+      ["assemble", "false", "Start blown apart and come together."],
+      ["children", "none", "HTML overlay. Reads progress from --p."],
+    ],
+  },
+  {
+    slug: "glass-scene",
+    name: "GlassScene",
+    group: "3D",
+    summary: "A piece of glass bends the light behind it and turns as you scroll.",
+    useFor: "The signature moment for a premium product or studio. Use once.",
+    usage: `import { GlassScene } from "@/motion/GlassScene";
+
+<GlassScene length={2} shape="knot" ground="#0f0f0d" accent="#ff5b24">
+  <h2 style={{ opacity: "calc(1 - var(--p))" }}>HTML on top reads --p</h2>
+</GlassScene>`,
+    props: [
+      ["length", "2", "Scroll distance held, in screen heights."],
+      ["shape", "knot", "knot, ring, gem or orb."],
+      ["ground", "#0f0f0d", "Scene background. Use the site ground colour."],
+      ["tint", "#ffffff", "Tint of the glass."],
+      ["accent", "#ff5b24", "Glowing bars and one studio light."],
+    ],
+  },
+  {
+    slug: "blob-hero",
+    name: "BlobHero",
+    group: "3D",
+    summary: "A soft lit body whose surface slowly moves. The pointer turns it.",
+    useFor: "A hero centrepiece when the client has no product shot.",
+    usage: `import { BlobHero } from "@/motion/BlobHero";
+
+<section className="relative h-[100svh]">
+  <BlobHero color="#eceae2" accent="#ff5b24" />
+  <h1 className="relative">Real HTML on top</h1>
+</section>`,
+    props: [
+      ["color", "#eceae2", "Body colour."],
+      ["accent", "#ff5b24", "Colour of the side light."],
+      ["amount", "0.3", "How far the surface moves, 0 to about 0.6."],
+      ["speed", "1", "Drift speed."],
+      ["className", "absolute inset-0", "Size and position."],
+    ],
+  },
+  {
+    slug: "video-hero",
+    name: "VideoHero",
+    group: "Video",
+    summary: "A silent video loops behind the hero text.",
+    useFor: "A hero background made with the video generator. Plays only while on screen.",
+    usage: `import { VideoHero } from "@/motion";
+
+<section className="relative h-[100svh] overflow-hidden">
+  <VideoHero src="/video/hero.mp4" poster="/video/hero.jpg" />
+  <h1 className="relative">Real HTML on top</h1>
+</section>`,
+    props: [
+      ["src", "required", "MP4, a clean loop, no sound. See the video spec in the file."],
+      ["poster", "required", "Still image. Shown while loading and under reduced motion."],
+      ["webm", "none", "Optional WebM version, tried first."],
+      ["className", "absolute inset-0", "Size and position."],
+    ],
+  },
+  {
+    slug: "video-scrub",
+    name: "VideoScrub",
+    group: "Video",
+    summary: "The scroll plays a video forward and back while the section is held.",
+    useFor: "A generated camera move or product reveal as the signature moment.",
+    usage: `import { VideoScrub } from "@/motion";
+
+<VideoScrub src="/video/reveal.mp4" poster="/video/reveal.jpg" length={3}>
+  <h2 style={{ opacity: "calc(var(--p) * 2 - 1)" }}>Arrives late</h2>
+</VideoScrub>`,
+    props: [
+      ["src", "required", "MP4 with every frame a keyframe (ffmpeg -g 1). See the file."],
+      ["poster", "required", "Still image. Shown while loading and under reduced motion."],
+      ["length", "3", "Screen heights the video is held."],
+      ["children", "none", "HTML overlay. Reads progress from --p."],
+    ],
+  },
+];
+
+export const getBlock = (slug: string) => blocks.find((b) => b.slug === slug);

@@ -1,0 +1,138 @@
+import fs from "node:fs";
+import path from "node:path";
+import Link from "next/link";
+import { blocks, groups } from "@/registry";
+
+// The site list is read from disk on every request, so a new site shows up without a restart.
+export const dynamic = "force-dynamic";
+
+type Site = { name: string; port: string | null; brief: string | null };
+
+function readSites(): Site[] {
+  const dir = path.join(process.cwd(), "..", "sites");
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => {
+      const root = path.join(dir, d.name);
+      let port: string | null = null;
+      let brief: string | null = null;
+      try {
+        const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+        port = /-p (\d+)/.exec(pkg.scripts?.dev ?? "")?.[1] ?? null;
+      } catch {}
+      try {
+        const text = fs.readFileSync(path.join(root, "brief.md"), "utf8");
+        brief = /^Sentence:[ \t]*(\S.*)$/m.exec(text)?.[1]?.trim() || null;
+      } catch {}
+      return { name: d.name, port, brief };
+    });
+}
+
+const steps: Array<[string, string]> = [
+  ["New client form", "Enter the client's details. It makes the site folder and writes brief.md."],
+  ["npm run dev -w sites/client-name", "Run it. Claude Code builds the site from the brief."],
+  ["npm run sync-blocks -- client-name", "Pull newer blocks from the studio into a site."],
+  ["npx vercel", "From the site folder. The first deploy goes live; later ones are previews unless you add --prod."],
+];
+
+export default function Home() {
+  const sites = readSites();
+
+  return (
+    <main className="px-5 pb-24 md:px-10">
+      <header className="flex min-h-[62svh] flex-col justify-between pt-5 pb-12">
+        <div className="flex items-baseline justify-between">
+          <p className="label">Private / localhost only</p>
+          <p className="label">
+            {blocks.length} blocks / {sites.length} {sites.length === 1 ? "site" : "sites"}
+          </p>
+        </div>
+        <h1 className="wide text-[clamp(3rem,12vw,12rem)] leading-[0.9] uppercase">
+          Motion
+          <br />
+          studio
+        </h1>
+      </header>
+
+      <section className="grid gap-x-10 border-t border-line py-14 md:grid-cols-12">
+        <h2 className="label md:col-span-3">Blocks</h2>
+        <div className="mt-6 md:col-span-9 md:mt-0">
+          {groups.map((group) => (
+            <div key={group} className="mb-10 last:mb-0">
+              <p className="label mb-2 !text-accent">{group}</p>
+              <ul>
+                {blocks
+                  .filter((b) => b.group === group)
+                  .map((b) => (
+                    <li key={b.slug} className="border-b border-line">
+                      <Link
+                        href={`/b/${b.slug}`}
+                        className="group grid items-baseline gap-x-8 py-4 md:grid-cols-[16rem_1fr]"
+                      >
+                        <span className="wide text-[1.6rem] leading-tight transition-colors group-hover:text-accent">
+                          {b.name}
+                        </span>
+                        <span className="text-[17px] leading-[1.45] text-muted">{b.summary}</span>
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="grid gap-x-10 border-t border-line py-14 md:grid-cols-12">
+        <h2 className="label md:col-span-3">Sites</h2>
+        <div className="mt-6 md:col-span-9 md:mt-0">
+          <Link
+            href="/new"
+            className="mb-8 inline-block bg-accent px-6 py-3 font-mono text-[13px] tracking-[0.06em] text-ground uppercase"
+          >
+            New client
+          </Link>
+          {sites.length === 0 ? (
+            <p className="max-w-[52ch] text-[17px] leading-[1.45] text-muted">
+              No sites yet. Use the New client form to make the first one.
+            </p>
+          ) : (
+            <ul>
+              {sites.map((s) => (
+                <li
+                  key={s.name}
+                  className="grid items-baseline gap-x-8 gap-y-1 border-b border-line py-4 md:grid-cols-[16rem_1fr_auto]"
+                >
+                  <span className="wide text-[1.6rem] leading-tight">{s.name}</span>
+                  <span className="text-[17px] leading-[1.45] text-muted">{s.brief ?? "brief.md is not filled in yet."}</span>
+                  <span className="font-mono text-[13px] text-muted">
+                    {s.port ? (
+                      <a href={`http://localhost:${s.port}`} className="underline hover:text-ink">
+                        localhost:{s.port}
+                      </a>
+                    ) : (
+                      "no port"
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <section className="grid gap-x-10 border-t border-line py-14 md:grid-cols-12">
+        <h2 className="label md:col-span-3">Workflow</h2>
+        <ol className="mt-6 md:col-span-9 md:mt-0">
+          {steps.map(([cmd, note]) => (
+            <li key={cmd} className="grid items-baseline gap-x-8 gap-y-1 border-b border-line py-4 md:grid-cols-[24rem_1fr]">
+              <code className="font-mono text-[14px]">{cmd}</code>
+              <span className="text-[17px] leading-[1.45] text-muted">{note}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </main>
+  );
+}

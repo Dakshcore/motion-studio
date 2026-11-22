@@ -1,0 +1,42 @@
+{
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": ["Read", "Glob", "Grep", "Bash(npm run build)", "Bash(npm run lint)"],
+    "deny": [
+      "PowerShell",
+      "WebFetch",
+      "WebSearch",
+      "Bash(git *)",
+      "Bash(npx *)",
+      "Bash(npm install*)",
+      "Bash(npm i *)",
+      "Bash(npm publish*)",
+      "Bash(vercel*)",
+      "Bash(rm *)",
+      "Bash(cd *)",
+      "Bash(curl *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/Users/daksh/New folder/motion-studio/studio/hooks/deny-outside-scope.mjs\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/Users/daksh/New folder/motion-studio/studio/hooks/deny-other-commands.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,53 @@
+# Motion studio
+
+A private workspace for building motion-heavy client sites. Nothing here is public until a site is deployed.
+
+## Layout
+
+- `studio/`: the private gallery (port 3300). `studio/motion/` is the source of truth for motion blocks. `studio/registry.ts` lists them. `studio/demos/index.tsx` holds one live demo per block.
+- `template/`: the starter copied into every new site.
+- `sites/<client>/`: one self-contained Next.js app per client. Blocks are copied into `sites/<client>/motion/`, so the folder can be handed over on its own.
+- `scripts/new-site.mjs`: makes a site, or resyncs its blocks.
+
+## Commands (run in this folder)
+
+- `npm run studio`: start the gallery.
+- `npm run new-site -- <name>`: make `sites/<name>`.
+- `npm run dev -w sites/<name>`: run a site.
+- `npm run sync-blocks -- <name>`: replace a site's `motion/` with the studio's. This overwrites edits made in the site.
+
+## How a site gets made
+
+0. The user enters a client in the studio's New client form (`/new`, `studio/app/new/`). It runs `new-site.mjs` and writes `sites/<name>/brief.md`. When asked to build a site from its brief, start at step 2 and choose anything the brief leaves as "not set".
+   - With "Build the site straight away" ticked, the form also starts an unattended `claude -p` build in the site folder (`studio/app/new/build.ts`). It can edit only that folder and run `npm run build` and `npm run lint`. Its log is `sites/<name>/.studio-build/`. It needs the `claude` command line tool to be logged in, and it cannot open a browser, so step 4's browser check is still owed afterwards.
+1. Without the form: fill in `sites/<name>/brief.md` with the client. Do not write code before the "Sentence" and "signature moment" lines are filled.
+2. Set colours and type in `app/globals.css` and `app/layout.tsx` from the brief.
+3. Build the page from blocks. If the site needs motion the studio does not have, write the block in `studio/motion/` first, add a demo and a registry entry, then sync it into the site.
+4. Check it in a browser with motion on and with reduced motion on. Run `npm run build -w sites/<name>`.
+5. Publish only when the user says so, from the site folder. One Vercel project per site.
+   - The FIRST `npx vercel` of a new project goes to production and gets a public `*.vercel.app` address, even without `--prod`. Tell the user this before running it, and set `robots: { index: false, follow: false }` in `app/layout.tsx` first if the site is not ready.
+   - After that, `npx vercel` gives a preview link and `npx vercel --prod` updates the live site.
+
+## Video from the generator
+
+The user is building a cinematic video generator. Its clips go into a site through two blocks. Put the files in the site's `public/video/` folder. The clips in `studio/public/video/` are ffmpeg placeholders.
+
+Every clip needs a poster image (first frame as JPG) and no sound track.
+
+- `VideoHero` (looping background): 6 to 12 seconds, last frame matches the first, H.264 MP4 with faststart, 1920x1080 or smaller, aim under 4 MB.
+- `VideoScrub` (scroll plays it): 4 to 8 seconds, one continuous camera move with no cuts, 1280x720 is enough, and every frame a keyframe:
+  `ffmpeg -i in.mp4 -an -vf scale=1280:-2 -c:v libx264 -crf 24 -g 1 -movflags +faststart out.mp4`
+- Poster: `ffmpeg -i out.mp4 -frames:v 1 -q:v 4 out.jpg`
+- Leave room for text: keep the subject off the lower third, and keep the picture dark enough for light type.
+
+## Rules for blocks
+
+- Server-render the final state. Animate from it inside `useMotion` (gsap.matchMedia). Do nothing under `prefers-reduced-motion: reduce`.
+- Scrubbed motion uses `ease: "none"`. Pinned sections are created in page order.
+- Animate transform, opacity and clip-path. Not layout properties.
+- 3D blocks are imported from their own file (`@/motion/ShaderHero`), never from the index, so three.js only ships on pages that use it. The 3D blocks are ShaderHero, ShardScene, GlassScene and BlobHero.
+- For a moving background, try `ShaderFill` first. It loads no 3D engine. Use GlassScene or BlobHero when the site needs a real 3D object, and only one of them per page.
+- GSAP plugins are registered once in `studio/motion/core.ts` (ScrollTrigger, SplitText, DrawSVG, MotionPath, ScrambleText, MorphSVG). Register a new plugin there, not in a block.
+- A site made before 2026-11-22 needs these in its `package.json` before `sync-blocks`: `@react-three/drei`, `@react-three/postprocessing`, `postprocessing`, `maath`, `three-custom-shader-material`, `@paper-design/shaders-react`. Copy the versions from `template/package.json`.
+- Keep three.js at 0.187 until `postprocessing` supports a newer one.
+- This is Next.js 16. Read `node_modules/next/dist/docs/` before using an API you are unsure of.

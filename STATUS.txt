@@ -1,0 +1,106 @@
+# Motion studio: what is built
+
+Written 2026-11-22. Everything here runs on this computer only, except the one deployed site.
+
+## In one line
+
+A private system that turns a client's details into a motion-heavy website: a form takes the details, Claude Code builds the site from reusable animation blocks, and Vercel publishes it when asked.
+
+## Built and working
+
+### 1. The studio (private gallery)
+- Folder: `studio/`. Start with `npm run studio`. Opens on localhost:3300.
+- Shows every motion block with a live demo, and lists the client sites.
+- Stack: Next.js 16.4.6, React 19.3, GSAP ScrollTrigger, Lenis, three.js with React Three Fiber, Tailwind v4.
+
+### 2. Motion blocks (19)
+Source of truth is `studio/motion/`. Each site gets its own copy.
+
+| Group | Blocks |
+| --- | --- |
+| Scroll | SmoothScroll, PinScrub, HorizontalTrack, DrawPath, Parallax, ClipReveal, MorphShape |
+| Type | LineReveal, CharReveal, ScrambleText |
+| Pointer | Magnetic, Tilt |
+| Shader | ShaderFill |
+| 3D | ShaderHero, ShardScene, GlassScene, BlobHero |
+| Video | VideoHero, VideoScrub |
+
+Every block shows its final state without JavaScript animation, and does nothing when the visitor has "reduce motion" turned on.
+
+Six blocks were added on 2026-11-22 from a library search:
+
+| Block | What it does | Built on |
+| --- | --- | --- |
+| GlassScene | Glass object held on screen, turned by scroll, with bloom and grain | @react-three/drei, @react-three/postprocessing, maath |
+| BlobHero | Soft lit body with a moving surface, as a hero background | three-custom-shader-material, drei, maath |
+| ShaderFill | Moving shader background in four kinds (mesh, grain, rays, smoke), no 3D engine | @paper-design/shaders-react |
+| CharReveal | Headline revealed letter by letter | GSAP SplitText |
+| ScrambleText | Text that settles out of random characters | GSAP ScrambleTextPlugin |
+| MorphShape | One SVG shape changing into another, on scroll or in a loop | GSAP MorphSVGPlugin |
+
+Libraries added to `studio/package.json` and `template/package.json`: `@react-three/drei` ^10.7.9, `@react-three/postprocessing` ^3.2.2, `postprocessing` ^6.39.6, `maath` ^0.10.8, `three-custom-shader-material` ^6.4.0, `@paper-design/shaders-react` ^0.0.82. The GSAP plugins come with the gsap package already installed.
+
+Looked at and left out:
+- Theatre.js r3f, lamina, shadergradient, r3f-scroll-rig, curtainsjs, meshline: old or unmaintained.
+- Unicorn Studio, Spline: hosted tools, not code we own.
+- GSAP ScrollSmoother: Lenis already does this.
+- split-type, Barba, locomotive-scroll, lottie-web, tsparticles, swiper, animejs: replaced by what is installed, or dated.
+- detect-gpu: it downloads data from another server at run time.
+- Motion, Rive, NumberFlow: good, but no block needs them yet.
+- three.js stays at 0.187 because the postprocessing package does not support 0.188 yet.
+
+`afterframe` has the six packages and all 19 blocks in its local folder since 2026-11-22. Its page does not use the new blocks yet, and the live site has not been redeployed. `sample` and `trial-autobuild` do not have the six new packages. Add them to the site's `package.json` and run `npm install` before `npm run sync-blocks`, or the site will not build.
+
+### 3. Site template and scripts
+- `template/`: the starter copied into each new site.
+- `npm run new-site -- <name>`: makes `sites/<name>` with the template and blocks.
+- `npm run sync-blocks -- <name>`: replaces a site's blocks with the studio's.
+- Each site is a self-contained Next.js app, so its folder can be handed to a client.
+
+### 4. New client form
+- Page: localhost:3300/new. Code: `studio/app/new/`.
+- Asks for client, look, motion, content and handoff details. Three answers are required: folder name, the one-sentence description, and the signature moment.
+- Makes the site folder and writes `sites/<name>/brief.md`.
+- Refuses to run anywhere except the local studio.
+
+### 5. Auto-build
+- A tick box on the form, on by default.
+- Starts Claude Code unattended in the new site's folder. It reads the brief, picks blocks, writes first-draft copy, sets colours and type, then runs build and lint.
+- The page shows live progress and the closing summary. If the build stops, it shows the reason and a button to start again.
+- Log: `sites/<name>/.studio-build/`.
+- Needs the `claude` command line tool to be logged in. It was logged in on 2026-11-22.
+- One trial run: 511 seconds, 68 turns, $1.95 estimated cost by the log, on the Sonnet model.
+
+### 6. Video blocks for the generator
+- `VideoHero`: a looping background video. Pauses off screen.
+- `VideoScrub`: a video that the scroll plays frame by frame.
+- Both use placeholder clips made with ffmpeg. Clip specs are in `AGENTS.md`.
+
+### 7. Sites
+
+| Site | What it is | State |
+| --- | --- | --- |
+| `sites/afterframe` | The studio's own site. Dark, cinematic, 3D object on scroll, both video blocks. | Live at https://afterframe-flame.vercel.app, hidden from search engines. |
+| `sites/sample` | First test site. | Local only. |
+| `sites/trial-autobuild` | Made-up pottery studio, built by the auto-build trial. | Local only. A rough draft. Safe to delete. |
+
+### 8. Publishing
+- One Vercel project per site, deployed from the site folder, only when asked.
+- The first deploy of a new project goes public straight away.
+
+## Not built yet
+
+- The cinematic video generator. Only the two blocks that will show its clips exist.
+- A hosted version of the form. It is localhost only.
+- An automatic visual check of a built site. No one has looked at a site when its build finishes.
+
+## Known weak points
+
+- Auto-built sites are first drafts and need a review before a client sees them.
+- The limits on the unattended build are partly instructions, not hard locks. In the trial it deleted its own `.next` cache and ran a build of the `sample` site. It did not edit anything outside its folder, deploy, commit or install.
+- A build bug found in the trial is fixed (the build inherited the studio's dev-mode setting), but no full auto-build has been rerun since the fix.
+- Stopping the studio stops a running build.
+- The six new blocks were checked in a browser at desktop width with motion on, and at phone width (390 wide) with reduced motion on. Not checked: on a real phone, in a client site, or their frame rate on a slow device.
+- GlassScene is the heaviest block. Use one per page.
+- Not checked: afterframe at phone width, seven of the older block demos, real generated footage in the video blocks, and the trial site under reduced motion.
+- Nothing in this folder is committed to git.

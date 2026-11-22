@@ -1,0 +1,10 @@
+{
+  "name": "motion-studio",
+  "private": true,
+  "workspaces": ["studio", "sites/*"],
+  "scripts": {
+    "studio": "npm run dev -w studio",
+    "new-site": "node scripts/new-site.mjs",
+    "sync-blocks": "node scripts/new-site.mjs --sync"
+  }
+}

@@ -1,0 +1,94 @@
+// Make a client site, or refresh its motion blocks.
+//   npm run new-site -- <name>      copy template + blocks into sites/<name>
+//   npm run sync-blocks -- <name>   recopy studio/motion into sites/<name>/motion
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const args = process.argv.slice(2);
+const sync = args.includes("--sync");
+const noInstall = args.includes("--no-install");
+const name = args.find((a) => !a.startsWith("--"));
+
+const fail = (msg) => {
+  console.error(msg);
+  process.exit(1);
+};
+
+if (!name) fail("Give the site a name: npm run new-site -- client-name");
+if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) fail("Use lowercase letters, numbers and hyphens only.");
+
+const sitesDir = path.join(root, "sites");
+const site = path.join(sitesDir, name);
+const blocks = path.join(root, "studio", "motion");
+
+if (sync) {
+  if (!fs.existsSync(site)) fail(`sites/${name} does not exist.`);
+  fs.rmSync(path.join(site, "motion"), { recursive: true, force: true });
+  fs.cpSync(blocks, path.join(site, "motion"), { recursive: true });
+  console.log(`Blocks in sites/${name}/motion now match the studio. Edits made there were replaced.`);
+  process.exit(0);
+}
+
+if (fs.existsSync(site)) fail(`sites/${name} already exists.`);
+
+// Next free port from 3400 up, going by the dev scripts of the sites already here.
+const used = fs
+  .readdirSync(sitesDir, { withFileTypes: true })
+  .filter((d) => d.isDirectory())
+  .map((d) => {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(sitesDir, d.name, "package.json"), "utf8"));
+      return Number(/-p (\d+)/.exec(pkg.scripts?.dev ?? "")?.[1]);
+    } catch {
+      return NaN;
+    }
+  })
+  .filter(Number.isFinite);
+const port = used.length ? Math.max(...used) + 1 : 3400;
+
+fs.cpSync(path.join(root, "template"), site, { recursive: true });
+fs.cpSync(blocks, path.join(site, "motion"), { recursive: true });
+fs.renameSync(path.join(site, "gitignore"), path.join(site, ".gitignore"));
+
+for (const file of ["package.json", "brief.md", "README.md", "app/layout.tsx"]) {
+  const p = path.join(site, file);
+  const text = fs.readFileSync(p, "utf8").replaceAll("__NAME__", name).replaceAll("__PORT__", String(port));
+  fs.writeFileSync(p, text);
+}
+
+// Preview entry for Claude's browser pane, if this folder sits inside a project that has one.
+const launch = path.join(root, "..", ".claude", "launch.json");
+if (fs.existsSync(launch)) {
+  try {
+    const json = JSON.parse(fs.readFileSync(launch, "utf8"));
+    const entry = `site-${name}`;
+    if (!json.configurations.some((c) => c.name === entry)) {
+      json.configurations.push({
+        name: entry,
+        runtimeExecutable: "npm",
+        runtimeArgs: ["--prefix", path.basename(root), "run", "dev", "-w", `sites/${name}`],
+        port,
+      });
+      fs.writeFileSync(launch, JSON.stringify(json, null, 2) + "\n");
+    }
+  } catch {
+    console.warn("Could not update .claude/launch.json. Skipped.");
+  }
+}
+
+if (!noInstall) {
+  console.log("Linking the new site into the workspace (npm install)...");
+  const r = spawnSync("npm install", { cwd: root, stdio: "inherit", shell: true });
+  if (r.status !== 0) fail("npm install failed. Run it by hand in the motion-studio folder.");
+}
+
+console.log(`
+Made sites/${name} on port ${port}.
+
+  1. Fill in sites/${name}/brief.md
+  2. npm run dev -w sites/${name}
+  3. Open http://localhost:${port}
+`);

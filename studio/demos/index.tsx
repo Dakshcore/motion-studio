@@ -1,0 +1,540 @@
+"use client";
+
+import { useRef, useState, type ComponentType, type ReactNode } from "react";
+import {
+  CharReveal,
+  ClipReveal,
+  DrawPath,
+  HorizontalTrack,
+  LineReveal,
+  Magnetic,
+  MorphShape,
+  Parallax,
+  PinScrub,
+  ScrambleText,
+  ShaderFill,
+  Tilt,
+  VideoHero,
+  VideoScrub,
+} from "@/motion";
+import { ShaderHero } from "@/motion/ShaderHero";
+import { ShardScene } from "@/motion/ShardScene";
+import { GlassScene } from "@/motion/GlassScene";
+import { BlobHero } from "@/motion/BlobHero";
+
+/* One live demo per block, keyed by the block's slug in registry.ts. */
+
+const Pad = ({ children = "Scroll" }: { children?: ReactNode }) => (
+  <div className="flex h-[70svh] items-center justify-center">
+    <p className="label">{children}</p>
+  </div>
+);
+
+const Screen = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
+  <section className={`flex min-h-[calc(100svh-var(--bar))] flex-col justify-end px-5 pb-10 md:px-10 ${className}`}>
+    {children}
+  </section>
+);
+
+/* Small control panel for blocks whose look is set per client. */
+function Controls({ children }: { children: ReactNode }) {
+  return (
+    <div className="fixed right-4 bottom-4 z-40 grid gap-3 border border-line bg-ground/90 p-4 font-mono text-[12px] backdrop-blur">
+      {children}
+    </div>
+  );
+}
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex items-center justify-between gap-4 text-muted">
+      {label}
+      {children}
+    </label>
+  );
+}
+const Color = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+  <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="h-6 w-10 bg-transparent" />
+);
+
+function SmoothScrollDemo() {
+  const words = ["Glide", "not", "step.", "Native", "scroll,", "smoothed", "by", "Lenis."];
+  return (
+    <div className="px-5 py-24 md:px-10">
+      {words.map((w, i) => (
+        <p key={i} className="wide text-[clamp(3rem,13vw,13rem)] leading-[0.95] uppercase">
+          {w}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function PinScrubDemo() {
+  const num = useRef<HTMLParagraphElement>(null);
+  return (
+    <>
+      <Pad />
+      <PinScrub
+        length={2}
+        onProgress={(p) => {
+          if (num.current) num.current.textContent = p.toFixed(2);
+        }}
+        className="flex h-[100svh] flex-col justify-center gap-10 px-5 md:px-10"
+      >
+        <p ref={num} className="wide text-[clamp(5rem,22vw,22rem)] leading-[0.8] text-accent">
+          1.00
+        </p>
+        <div className="h-[2px] bg-line">
+          <div className="h-full origin-left bg-ink" style={{ transform: "scaleX(var(--p))" }} />
+        </div>
+        <div className="flex items-center gap-6">
+          <div className="size-16 bg-accent" style={{ transform: "rotate(calc(var(--p) * 1turn))" }} />
+          <p className="max-w-[40ch] text-muted">
+            The number, the bar and the square all read one CSS variable, <span className="font-mono">--p</span>.
+          </p>
+        </div>
+      </PinScrub>
+      <Pad>Released</Pad>
+    </>
+  );
+}
+
+function HorizontalTrackDemo() {
+  return (
+    <>
+      <Pad />
+      <HorizontalTrack className="border-y border-line">
+        {["Brief", "Concept", "Blocks", "Build", "Publish"].map((step, i) => (
+          <article
+            key={step}
+            className="flex h-full w-[82vw] shrink-0 flex-col justify-between border-l border-line px-5 py-10 first:border-l-0 md:w-[44vw] md:px-10"
+          >
+            <p className="label">Step {i + 1} of 5</p>
+            <h3 className="wide text-[clamp(2.5rem,7vw,7rem)] leading-none">{step}</h3>
+          </article>
+        ))}
+      </HorizontalTrack>
+      <Pad>Released</Pad>
+    </>
+  );
+}
+
+function DrawPathDemo() {
+  return (
+    <>
+      <Pad />
+      <div className="px-5 md:px-10">
+        <DrawPath
+          viewBox="0 0 1200 240"
+          d="M 8 200 C 220 200, 260 40, 460 40 S 700 200, 900 150 S 1120 30, 1192 30"
+        />
+      </div>
+      <Pad>Scroll back up to undraw it</Pad>
+    </>
+  );
+}
+
+function ParallaxDemo() {
+  return (
+    <>
+      <Pad />
+      <section className="relative h-[120svh] overflow-hidden border-y border-line">
+        <Parallax speed={-0.5} className="absolute inset-x-0 top-[18%]">
+          <p className="wide text-center text-[clamp(4rem,20vw,20rem)] leading-none text-line">DEPTH</p>
+        </Parallax>
+        <Parallax speed={0.35} className="absolute top-[30%] left-[12%]">
+          <div className="h-[36svh] w-[26vw] bg-accent" />
+        </Parallax>
+        <Parallax speed={-1.1} className="absolute top-[52%] right-[14%]">
+          <div className="h-[30svh] w-[22vw] bg-ink" />
+        </Parallax>
+      </section>
+      <Pad />
+    </>
+  );
+}
+
+function ClipRevealDemo() {
+  const tiles: Array<["bottom" | "left" | "top", string]> = [
+    ["bottom", "linear-gradient(160deg, #ff5b24, #3a1206)"],
+    ["left", "linear-gradient(200deg, #eceae2, #77756c)"],
+    ["top", "linear-gradient(20deg, #2c2b27, #ff5b24)"],
+  ];
+  return (
+    <>
+      <Pad />
+      <div className="grid gap-5 px-5 md:grid-cols-3 md:px-10">
+        {tiles.map(([from, bg], i) => (
+          <ClipReveal key={from} from={from} className={`aspect-[4/5] ${i === 1 ? "md:mt-32" : ""}`}>
+            <div className="flex h-full w-full items-end p-5" style={{ background: bg }}>
+              <span className="font-mono text-[12px] text-ground">from {from}</span>
+            </div>
+          </ClipReveal>
+        ))}
+      </div>
+      <Pad>Put real photos here</Pad>
+    </>
+  );
+}
+
+function LineRevealDemo() {
+  return (
+    <>
+      <Screen>
+        <LineReveal as="h1" trigger="load" className="wide max-w-[14ch] text-[clamp(2.6rem,9vw,9rem)] leading-[0.94] uppercase">
+          Lines rise out of a mask.
+        </LineReveal>
+      </Screen>
+      <section className="grid gap-16 px-5 py-40 md:px-10">
+        <LineReveal className="max-w-[52ch] text-[22px] leading-[1.45]">
+          The text is split into lines. Each line sits in a box that hides overflow, starts one line height lower
+          and slides up. The words stay real HTML, so they can be selected, searched and read aloud.
+        </LineReveal>
+        <LineReveal as="h2" stagger={0.18} duration={0.9} className="wide max-w-[16ch] text-[clamp(2rem,6vw,6rem)] leading-none">
+          Slower, with a longer gap between lines.
+        </LineReveal>
+      </section>
+    </>
+  );
+}
+
+function MagneticDemo() {
+  return (
+    <Screen className="items-center justify-center !pb-0">
+      <Magnetic className="inline-block p-10">
+        <a href="#use" className="inline-block bg-accent px-8 py-5 font-mono text-[14px] tracking-[0.04em] text-ground">
+          Start a project
+        </a>
+      </Magnetic>
+      <p className="label mt-6">Move the pointer near the button</p>
+    </Screen>
+  );
+}
+
+function TiltDemo() {
+  return (
+    <Screen className="items-center justify-center !pb-0">
+      <div className="grid gap-10 md:grid-cols-2">
+        {[
+          ["Poster", "bg-accent text-ground"],
+          ["Object", "border border-line"],
+        ].map(([name, cls]) => (
+          <Tilt key={name} max={12}>
+            <article className={`flex aspect-[4/5] w-[min(70vw,20rem)] flex-col justify-between p-6 ${cls}`}>
+              <p className="font-mono text-[12px] tracking-[0.08em] uppercase">Tilt</p>
+              <h3 className="wide text-[2.5rem] leading-none">{name}</h3>
+            </article>
+          </Tilt>
+        ))}
+      </div>
+    </Screen>
+  );
+}
+
+function ShaderHeroDemo() {
+  const [a, setA] = useState("#0f0f0d");
+  const [b, setB] = useState("#ff5b24");
+  const [c, setC] = useState("#eceae2");
+  const [speed, setSpeed] = useState(1);
+  const [grain, setGrain] = useState(0.06);
+  return (
+    <>
+      <section className="relative flex h-[calc(100svh-var(--bar))] flex-col justify-end overflow-hidden px-5 pb-10 md:px-10">
+        <ShaderHero colors={[a, b, c]} speed={speed} grain={grain} />
+        <div className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-ground/85 to-transparent" />
+        <h1 className="wide relative max-w-[12ch] text-[clamp(2.6rem,9vw,9rem)] leading-[0.94] uppercase">
+          Colour from the brief.
+        </h1>
+      </section>
+      <Pad>Scroll shifts the flow</Pad>
+      <Controls>
+        <Field label="ground"><Color value={a} onChange={setA} /></Field>
+        <Field label="main"><Color value={b} onChange={setB} /></Field>
+        <Field label="highlight"><Color value={c} onChange={setC} /></Field>
+        <Field label={`speed ${speed.toFixed(1)}`}>
+          <input type="range" min={0} max={4} step={0.1} value={speed} onChange={(e) => setSpeed(+e.target.value)} />
+        </Field>
+        <Field label={`grain ${grain.toFixed(2)}`}>
+          <input type="range" min={0} max={0.15} step={0.01} value={grain} onChange={(e) => setGrain(+e.target.value)} />
+        </Field>
+      </Controls>
+    </>
+  );
+}
+
+function ShardSceneDemo() {
+  const [color, setColor] = useState("#eceae2");
+  const [accent, setAccent] = useState("#ff5b24");
+  const [assemble, setAssemble] = useState(false);
+  return (
+    <>
+      <ShardScene length={2} color={color} accent={accent} assemble={assemble}>
+        <div className="flex h-full flex-col justify-between px-5 pt-[calc(var(--bar)+1.5rem)] pb-10 md:px-10">
+          <p className="label">Scroll to break it. Move the pointer to look around.</p>
+          <div className="flex items-end justify-between">
+            <h2 className="wide text-[clamp(2.5rem,8vw,8rem)] leading-none" style={{ opacity: "calc(1 - var(--p) * 2.5)" }}>
+              Whole
+            </h2>
+            <h2
+              className="wide text-[clamp(2.5rem,8vw,8rem)] leading-none text-accent"
+              style={{ opacity: "calc(var(--p) * 2.5 - 1.5)" }}
+            >
+              Apart
+            </h2>
+          </div>
+        </div>
+      </ShardScene>
+      <Pad>Released</Pad>
+      <Controls>
+        <Field label="body"><Color value={color} onChange={setColor} /></Field>
+        <Field label="accent"><Color value={accent} onChange={setAccent} /></Field>
+        <Field label="assemble">
+          <input type="checkbox" checked={assemble} onChange={(e) => setAssemble(e.target.checked)} />
+        </Field>
+      </Controls>
+    </>
+  );
+}
+
+function CharRevealDemo() {
+  const [from, setFrom] = useState<"start" | "center" | "end" | "random">("start");
+  const [run, setRun] = useState(0);
+  return (
+    <>
+      <Screen>
+        <CharReveal key={`${from}-${run}`} as="h1" trigger="load" from={from} className="wide text-[clamp(3rem,12vw,12rem)] leading-[0.94] uppercase">
+          Letter by letter
+        </CharReveal>
+      </Screen>
+      <Pad>Scroll for the scrubbed version</Pad>
+      <section className="px-5 py-[30svh] md:px-10">
+        <CharReveal trigger="scrub" from="center" className="wide text-[clamp(2.6rem,10vw,10rem)] leading-[0.94] uppercase">
+          Tied to the scroll
+        </CharReveal>
+      </section>
+      <Pad>End</Pad>
+      <Controls>
+        <Field label="from">
+          <select value={from} onChange={(e) => setFrom(e.target.value as typeof from)} className="bg-ground">
+            {["start", "center", "end", "random"].map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        </Field>
+        <button type="button" onClick={() => setRun((n) => n + 1)} className="border border-line px-2 py-1 text-left">
+          Play again
+        </button>
+      </Controls>
+    </>
+  );
+}
+
+function ScrambleTextDemo() {
+  const [run, setRun] = useState(0);
+  const rows = ["Index 01 / Studio", "Selected work 2024 to 2026", "Lisbon 38.7223 N 9.1393 W", "Available from March"];
+  return (
+    <>
+      <Screen>
+        <div key={run} className="grid gap-3 font-mono text-[clamp(1rem,2.4vw,2rem)] uppercase">
+          {rows.map((row, i) => (
+            <ScrambleText key={row} as="p" text={row} trigger="load" delay={i * 0.15} />
+          ))}
+        </div>
+        <p className="label mt-10">Hover these</p>
+        <nav className="mt-3 flex flex-wrap gap-x-8 gap-y-2 font-mono text-[1.1rem] uppercase">
+          {["Work", "About", "Journal", "Contact"].map((item) => (
+            <ScrambleText key={item} text={item} trigger="hover" className="cursor-pointer" />
+          ))}
+        </nav>
+      </Screen>
+      <Pad>Scroll</Pad>
+      <section className="px-5 py-[20svh] md:px-10">
+        <ScrambleText as="h2" text="Settles as it arrives" chars="01" duration={1.6} className="block font-mono text-[clamp(1.6rem,6vw,6rem)] uppercase" />
+      </section>
+      <Pad>End</Pad>
+      <Controls>
+        <button type="button" onClick={() => setRun((n) => n + 1)} className="border border-line px-2 py-1 text-left">
+          Play again
+        </button>
+      </Controls>
+    </>
+  );
+}
+
+/* Four outlines in one 100 by 100 box: circle, square, triangle, four-point star. */
+const morphShapes = [
+  "M50 8 A42 42 0 1 1 49.99 8 Z",
+  "M12 12 H88 V88 H12 Z",
+  "M50 8 L92 86 H8 Z",
+  "M50 4 L61 39 L96 50 L61 61 L50 96 L39 61 L4 50 L39 39 Z",
+];
+
+function MorphShapeDemo() {
+  return (
+    <>
+      <Screen>
+        <div className="flex items-end justify-between gap-8">
+          <h1 className="wide max-w-[10ch] text-[clamp(2.6rem,8vw,8rem)] leading-[0.94] uppercase">One shape, four states.</h1>
+          <MorphShape shapes={morphShapes} mode="loop" className="size-[min(38vw,22rem)] shrink-0 text-accent" />
+        </div>
+      </Screen>
+      <Pad>Scroll drives this one</Pad>
+      <section className="flex justify-center px-5 py-[30svh]">
+        <MorphShape shapes={morphShapes} mode="scrub" fill="none" stroke="currentColor" strokeWidth={0.6} className="size-[min(70vw,56svh)]" />
+      </section>
+      <Pad>End</Pad>
+    </>
+  );
+}
+
+function ShaderFillDemo() {
+  const [kind, setKind] = useState<"mesh" | "grain" | "rays" | "smoke">("mesh");
+  const [a, setA] = useState("#0f0f0d");
+  const [b, setB] = useState("#ff5b24");
+  const [c, setC] = useState("#eceae2");
+  const [speed, setSpeed] = useState(1);
+  return (
+    <>
+      <section className="relative flex h-[calc(100svh-var(--bar))] flex-col justify-end overflow-hidden px-5 pb-10 md:px-10">
+        <ShaderFill kind={kind} colors={[a, b, c]} speed={speed} />
+        <div className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-ground/85 to-transparent" />
+        <h1 className="wide relative max-w-[12ch] text-[clamp(2.6rem,9vw,9rem)] leading-[0.94] uppercase">No 3D engine loaded.</h1>
+      </section>
+      <Pad>It stops while off screen</Pad>
+      <Controls>
+        <Field label="kind">
+          <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="bg-ground">
+            {["mesh", "grain", "rays", "smoke"].map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="ground"><Color value={a} onChange={setA} /></Field>
+        <Field label="main"><Color value={b} onChange={setB} /></Field>
+        <Field label="highlight"><Color value={c} onChange={setC} /></Field>
+        <Field label={`speed ${speed.toFixed(1)}`}>
+          <input type="range" min={0} max={3} step={0.1} value={speed} onChange={(e) => setSpeed(+e.target.value)} />
+        </Field>
+      </Controls>
+    </>
+  );
+}
+
+function GlassSceneDemo() {
+  const [shape, setShape] = useState<"knot" | "ring" | "gem" | "orb">("knot");
+  const [tint, setTint] = useState("#ffffff");
+  const [accent, setAccent] = useState("#ff5b24");
+  return (
+    <>
+      <GlassScene length={2} shape={shape} tint={tint} accent={accent} ground="#0f0f0d">
+        <div className="flex h-full flex-col justify-between px-5 pt-[calc(var(--bar)+1.5rem)] pb-10 md:px-10">
+          <p className="label">Scroll to turn it. Move the pointer to look around.</p>
+          <h2 className="wide max-w-[10ch] text-[clamp(2.5rem,8vw,8rem)] leading-none uppercase">Light, bent.</h2>
+        </div>
+      </GlassScene>
+      <Pad>Released</Pad>
+      <Controls>
+        <Field label="shape">
+          <select value={shape} onChange={(e) => setShape(e.target.value as typeof shape)} className="bg-ground">
+            {["knot", "ring", "gem", "orb"].map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="tint"><Color value={tint} onChange={setTint} /></Field>
+        <Field label="accent"><Color value={accent} onChange={setAccent} /></Field>
+      </Controls>
+    </>
+  );
+}
+
+function BlobHeroDemo() {
+  const [color, setColor] = useState("#eceae2");
+  const [accent, setAccent] = useState("#ff5b24");
+  const [amount, setAmount] = useState(0.3);
+  return (
+    <>
+      <section className="relative flex h-[calc(100svh-var(--bar))] flex-col justify-end overflow-hidden px-5 pb-10 md:px-10">
+        <BlobHero color={color} accent={accent} amount={amount} />
+        <h1 className="wide relative max-w-[12ch] text-[clamp(2.6rem,9vw,9rem)] leading-[0.94] uppercase">
+          A body that breathes.
+        </h1>
+      </section>
+      <Pad>Scrolling away stirs it</Pad>
+      <Controls>
+        <Field label="body"><Color value={color} onChange={setColor} /></Field>
+        <Field label="light"><Color value={accent} onChange={setAccent} /></Field>
+        <Field label={`amount ${amount.toFixed(2)}`}>
+          <input type="range" min={0} max={0.6} step={0.02} value={amount} onChange={(e) => setAmount(+e.target.value)} />
+        </Field>
+      </Controls>
+    </>
+  );
+}
+
+/* The clips in /public/video are ffmpeg placeholders. Swap in output from the video generator. */
+function VideoHeroDemo() {
+  return (
+    <>
+      <section className="relative flex h-[calc(100svh-var(--bar))] flex-col justify-end overflow-hidden px-5 pb-10 md:px-10">
+        <VideoHero src="/video/placeholder-loop.mp4" poster="/video/placeholder-poster.jpg" />
+        <div className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-ground/85 to-transparent" />
+        <h1 className="wide relative max-w-[12ch] text-[clamp(2.6rem,9vw,9rem)] leading-[0.94] uppercase">
+          Film behind the words.
+        </h1>
+      </section>
+      <Pad>Scroll away and it pauses</Pad>
+    </>
+  );
+}
+
+function VideoScrubDemo() {
+  return (
+    <>
+      <VideoScrub src="/video/placeholder-scrub.mp4" poster="/video/placeholder-poster.jpg" length={3}>
+        <div className="flex h-full flex-col justify-between px-5 pt-[calc(var(--bar)+1.5rem)] pb-10 md:px-10">
+          <p className="label">Scroll down to play. Scroll up to rewind.</p>
+          <div className="flex items-end justify-between">
+            <h2 className="wide text-[clamp(2.5rem,8vw,8rem)] leading-none" style={{ opacity: "calc(1 - var(--p) * 2.5)" }}>
+              First frame
+            </h2>
+            <h2
+              className="wide text-[clamp(2.5rem,8vw,8rem)] leading-none text-accent"
+              style={{ opacity: "calc(var(--p) * 2.5 - 1.5)" }}
+            >
+              Last frame
+            </h2>
+          </div>
+        </div>
+      </VideoScrub>
+      <Pad>Released</Pad>
+    </>
+  );
+}
+
+export const demos: Record<string, ComponentType> = {
+  "video-hero": VideoHeroDemo,
+  "video-scrub": VideoScrubDemo,
+  "smooth-scroll": SmoothScrollDemo,
+  "pin-scrub": PinScrubDemo,
+  "horizontal-track": HorizontalTrackDemo,
+  "draw-path": DrawPathDemo,
+  parallax: ParallaxDemo,
+  "clip-reveal": ClipRevealDemo,
+  "line-reveal": LineRevealDemo,
+  magnetic: MagneticDemo,
+  tilt: TiltDemo,
+  "shader-hero": ShaderHeroDemo,
+  "shard-scene": ShardSceneDemo,
+  "char-reveal": CharRevealDemo,
+  "scramble-text": ScrambleTextDemo,
+  "morph-shape": MorphShapeDemo,
+  "shader-fill": ShaderFillDemo,
+  "glass-scene": GlassSceneDemo,
+  "blob-hero": BlobHeroDemo,
+};
+
+export function Demo({ slug }: { slug: string }) {
+  const D = demos[slug];
+  return D ? <D /> : null;
+}
