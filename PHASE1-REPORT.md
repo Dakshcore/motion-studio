@@ -2,9 +2,18 @@
 
 Written 2026-11-22. All numbers below come from runs made on this computer during this work.
 
-## One thing is not done
+## Real build under the locks
 
-No real `claude` build has run under the new locks. `studio/build-locks.json` did not exist, you asked me to draft it, and I said you would review it before a build runs with it. Every build test below used a stand-in script (`scripts/fixtures/fake-claude.mjs`) in place of `claude`. After you have read the locks file, tick "Build the site straight away" in the form once and check the result.
+After you reviewed `studio/build-locks.json`, one real `claude` build of the fixture ran from the form.
+
+- Started from the form with "Build the site straight away" ticked.
+- The studio was stopped at turn 17. The build carried on (turn 19 forty seconds later) and finished.
+- Result: state `done`, 26 turns, 0.53 US dollars (0.5304606), 249 seconds including the QA gate, QA pass on all four passes.
+- Blocks used: ClipReveal, LineReveal, Magnetic, Parallax, PinScrub, ShaderFill, SmoothScroll.
+- Placeholders: 12 open (5 from the brief, 7 `[CLIENT: ...]` markers in the page). No client facts were invented.
+- Snapshots: `81dae65 pre-build` and `0de3dd5 post-build`. No file outside `sites/phase1-check` changed.
+
+Still not seen: the QA screenshots rendered in the form. I stopped the studio mid-build for the detach test, and the form only shows that view in the page that started the build.
 
 ## Changes
 
@@ -48,7 +57,7 @@ Not installed, not needed: `@axe-core/playwright`, `pixelmatch`, `pngjs`.
 
 | Task | Test | Result |
 | --- | --- | --- |
-| 1 | Build continues after its parent is killed | Pass, stand-in only. Parent tree killed with `taskkill /T /F`; runner stayed alive and turns went from 7 to 13. Not tested by closing the real studio with a real build. |
+| 1 | Build continues after its parent is killed | Pass. Real build: studio stopped at turn 17, build finished at 26 turns. Stand-in: parent tree killed with `taskkill /T /F`, turns went from 7 to 13. |
 | 1 | `build:stop` kills it | Pass. "Stopped the build of phase1-check.", runner and child dead, status `stopped`. |
 | 1 | git log shows snapshots | Pass. For example `69ec2d3 pre-build phase1-check ...` and `957502e post-build phase1-check ...`. |
 | 1 | Hook denies an outside write | Pass. `../sample/app/page.tsx` exit 2, absolute path with `../` exit 2, junction escape exit 2, inside write exit 0. |
@@ -69,10 +78,9 @@ Checks run on the studio code: `npx tsc --noEmit` exit 0, `npx eslint app` exit 
 
 ## Manual steps for you
 
-1. Read `studio/build-locks.json` and the two hooks in `studio/hooks/`. Then run one real build from the form.
-2. Set `permissions.denyInsteadOfPrompting` to true in your user settings (`C:\Users\daksh\.claude\settings.json`). I do not change security settings. I also could not confirm this key exists in Claude Code 2.1.283, so check the docs first.
-3. Turn on Vercel Authentication for each existing Vercel project (project Settings, Deployment Protection). afterframe is live and public today.
-4. `afterframe`, `sample` and `trial-autobuild` were made before the publish gate. Publish refuses them until they get `site.config.json`, `app/robots.ts` and the robots line from `template/`.
+1. Set `permissions.denyInsteadOfPrompting` to true in your user settings (`C:\Users\daksh\.claude\settings.json`). I do not change security settings. I also could not confirm this key exists in Claude Code 2.1.283, so check the docs first.
+2. Turn on Vercel Authentication for each existing Vercel project (project Settings, Deployment Protection). afterframe is live and public today.
+3. `afterframe`, `sample` and `trial-autobuild` were made before the publish gate. Publish refuses them until they get `site.config.json`, `app/robots.ts` and the robots line from `template/`.
 
 ## Conflicts and decisions
 
