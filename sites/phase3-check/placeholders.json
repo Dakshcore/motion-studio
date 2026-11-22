@@ -13,7 +13,7 @@
     "id": "copy-magnetic-contact-address-for-the-site",
     "block": "Magnetic",
     "need": "contact address for the site",
-    "status": "open",
+    "status": "resolved",
     "source": {
       "file": "answers.json",
       "importedAt": "2026-11-22T05:00:37.266Z"

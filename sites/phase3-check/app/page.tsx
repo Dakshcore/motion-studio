@@ -56,12 +56,12 @@ export default function Home() {
           Choosing one as a gift? Start here.
         </LineReveal>
         <Magnetic className="inline-block p-10">
-          <a href="#contact" className="inline-block bg-accent px-8 py-5 font-mono text-[14px] text-ground">
+          <a href="mailto:studio@phase3-check.test" className="inline-block bg-accent px-8 py-5 font-mono text-[14px] text-ground">
             Start an order
           </a>
         </Magnetic>
         <p className="label max-w-[36ch] normal-case">
-          Write to [CLIENT: contact address for the site] to start an order.
+          Write to studio@phase3-check.test to start an order.
         </p>
       </section>
     </main>
