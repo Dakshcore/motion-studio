@@ -1,14 +1,14 @@
 @import "tailwindcss";
 @import "../motion/motion.css";
 
-/* Tokens for this client. Set them from brief.md. */
+/* Tokens for Fixture Cycle Works, from brief.md. */
 :root {
   color-scheme: dark;
-  --ground: #0f0f0d;
-  --ink: #eceae2;
-  --muted: #9a988e;
-  --line: #2c2b27;
-  --accent: #ff5b24;
+  --ground: #101214;
+  --ink: #f1efe8;
+  --muted: #8c9490;
+  --line: #24282a;
+  --accent: #3ddc84;
 }
 
 @theme inline {

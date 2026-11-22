@@ -36,4 +36,10 @@ Sentence: A one-page site for a small bicycle repair shop that shows the care th
 - Launch date: not set
 
 ## Open items
-- None yet.
+- [CLIENT: contact email address] — used as the booking link and label in the CTA section of app/page.tsx.
+- [CLIENT: opening hours] — used in the line under the CTA in app/page.tsx.
+- Typeface not set in the brief: picked Archivo (display) + JetBrains Mono (labels) to fit "steady, clean, friendly". Confirm or swap.
+- Supporting motion and block list not set in the brief: picked ShaderFill (hero background), LineReveal, CharReveal, ScrambleText, ClipReveal, Tilt and Magnetic to fit the feeling, plus PinScrub for the signature moment. Confirm.
+- "Sites they like" and "what they do not want" were not supplied, so nothing was checked against them.
+- No photos or video were supplied, so the hero and body use a shader background and colour/text panels instead of real images. Swap in real workshop photos when available.
+- Motion was not checked by eye in a browser — only `npm run build` and `npm run lint` ran in this environment.
