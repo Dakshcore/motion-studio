@@ -45,7 +45,7 @@ export async function importAnswers(name: string, fileName: string, text: string
   if (process.env.NODE_ENV === "production" || process.env.VERCEL) return "This only works in the local studio.";
   if (!validSiteName(name) || !fs.existsSync(path.join(siteFolder(name), "package.json"))) return "That site does not exist.";
   if (typeof text !== "string" || text.length === 0 || text.length > 1024 * 1024) return "Pick an answers.json file under 1 MB.";
-  const safe = (String(fileName).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 60) || "answers.json").replace(/^.+/, "_");
+  const safe = (String(fileName).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 60) || "answers.json").replace(/^\.+/, "_");
   const folder = path.join(siteFolder(name), ".studio-build", "content-request", "uploads");
   fs.mkdirSync(folder, { recursive: true });
   const file = path.join(folder, safe);
