@@ -1,6 +1,7 @@
 // Brings a site made before the publish gate up to date, without touching its pages.
 //   npm run migrate -- <name>             do it
 //   npm run migrate -- <name> --dry-run   say what it would do, change nothing
+//   npm run migrate -- <name> --sync-blocks   then replace motion/ with the studio's blocks
 //
 // It adds only what is missing:
 //   site.config.json   { "indexable": false }
@@ -9,7 +10,9 @@
 //   placeholders.json  every [CLIENT: ...] marker in brief.md and in the source
 //   review.json        status "draft"
 // A git snapshot is committed before and after. It never changes app/page.tsx, any other
-// page, the CSS, the blocks or the brief.
+// page, the CSS or the brief. The blocks change only with --sync-blocks, which does what
+// `npm run sync-blocks` does and takes its own pair of snapshots (pre-sync, post-sync), so
+// it can be rolled back alone: npm run rollback -- <name> --to pre-sync
 import fs from "node:fs";
 import path from "node:path";
 import { head, readJson, root, siteDir, snapshot, validName, writeJson } from "./lib.mjs";
@@ -18,6 +21,7 @@ import { scan, syncPlaceholders } from "./placeholders.mjs";
 const args = process.argv.slice(2);
 const name = args.find((a) => !a.startsWith("--"));
 const dry = args.includes("--dry-run");
+const withSync = args.includes("--sync-blocks");
 
 const fail = (message) => {
   console.error(message);
@@ -106,24 +110,62 @@ if (!fs.existsSync(reviewFile)) {
 if (fs.existsSync(path.join(dir, ".vercel"))) {
   warnings.push("This site has a .vercel folder, so it has been deployed. After the migration it is noindex until it goes through `npm run publish`. A deploy made any other way would ship it hidden from search engines.");
 }
-if (!fs.existsSync(path.join(dir, "motion", "slots.json"))) {
-  warnings.push("Its motion/ folder is older than the studio's (no slots.json, no data-block). Block targeting on the review page needs `npm run sync-blocks`, which this script does not run.");
+// What sync-blocks would do to motion/: the folder is replaced by studio/motion.
+const files = (folder, base = folder) =>
+  !fs.existsSync(folder) ? [] : fs.readdirSync(folder, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(folder, e.name), base) : [path.relative(base, path.join(folder, e.name)).split(path.sep).join("/")]));
+const studioMotion = path.join(root, "studio", "motion");
+const siteMotion = path.join(dir, "motion");
+const same = (a, b) => fs.readFileSync(a).equals(fs.readFileSync(b));
+const theirs = new Set(files(siteMotion));
+const ours = files(studioMotion);
+const syncList = [
+  ...ours.filter((p) => !theirs.has(p)).map((p) => `add motion/${p}`),
+  ...ours.filter((p) => theirs.has(p) && !same(path.join(studioMotion, p), path.join(siteMotion, p))).map((p) => `replace motion/${p}`),
+  ...[...theirs].filter((p) => !ours.includes(p)).map((p) => `remove motion/${p} (not in the studio)`),
+].sort();
+if (withSync) {
+  // A block may import a package the older site does not list. Nothing is installed here.
+  const need = Object.keys(readJson(path.join(template, "package.json"), {})?.dependencies ?? {});
+  const has = { ...readJson(path.join(dir, "package.json"), {})?.dependencies, ...readJson(path.join(dir, "package.json"), {})?.devDependencies };
+  const lacking = need.filter((p) => !(p in has));
+  if (lacking.length) warnings.push(`The site's package.json does not list ${lacking.join(", ")}, which the template lists for the blocks. Nothing is installed by this script.`);
+} else if (!fs.existsSync(path.join(dir, "motion", "slots.json"))) {
+  warnings.push("Its motion/ folder is older than the studio's (no slots.json, no data-block). Block targeting on the review page needs `npm run sync-blocks`, which this script runs only with --sync-blocks.");
 }
 
 console.log(`${dry ? "Dry run. " : ""}Migration of sites/${name}:`);
 if (!steps.length) console.log("  Nothing to add. The site already has every file.");
 for (const step of steps) console.log(`  ${dry ? "would" : "will"} ${step.what}`);
+if (withSync) {
+  if (!syncList.length) console.log("  sync-blocks: motion/ already matches the studio. Nothing to replace.");
+  else console.log(`  sync-blocks ${dry ? "would" : "will"} change ${syncList.length} file${syncList.length === 1 ? "" : "s"} in motion/:`);
+  for (const line of syncList) console.log(`    ${dry ? "would" : "will"} ${line}`);
+}
 for (const warning of warnings) console.log(`  note: ${warning}`);
 if (dry) {
   console.log("Nothing was changed.");
   process.exit(0);
 }
-if (!steps.length) process.exit(0);
+const doSync = withSync && syncList.length > 0;
+if (!steps.length && !doSync) process.exit(0);
 
-const pre = snapshot("pre-migrate", name);
-if (pre) fail(`No snapshot could be made, so nothing was changed: ${pre}`);
-const before = head();
-for (const step of steps) step.run();
-const post = snapshot("post-migrate", name);
-if (post) console.log(`  note: no post-migrate snapshot: ${post}`);
-console.log(`Done. Snapshots: ${before.slice(0, 7)} (before), ${head().slice(0, 7)} (after). Now run: npm run qa -- ${name}`);
+if (steps.length) {
+  const pre = snapshot("pre-migrate", name);
+  if (pre) fail(`No snapshot could be made, so nothing was changed: ${pre}`);
+  const before = head();
+  for (const step of steps) step.run();
+  const post = snapshot("post-migrate", name);
+  if (post) console.log(`  note: no post-migrate snapshot: ${post}`);
+  console.log(`Migrated. Snapshots: ${before.slice(0, 7)} (before), ${head().slice(0, 7)} (after).`);
+}
+if (doSync) {
+  const pre = snapshot("pre-sync", name);
+  if (pre) fail(`No pre-sync snapshot could be made, so the blocks were not changed: ${pre}`);
+  const before = head();
+  fs.rmSync(siteMotion, { recursive: true, force: true });
+  fs.cpSync(studioMotion, siteMotion, { recursive: true });
+  const post = snapshot("post-sync", name);
+  if (post) console.log(`  note: no post-sync snapshot: ${post}`);
+  console.log(`Blocks synced. Snapshots: ${before.slice(0, 7)} (before), ${head().slice(0, 7)} (after). Undo: npm run rollback -- ${name} --to pre-sync`);
+}
+console.log(`Now run: npm run qa -- ${name}`);

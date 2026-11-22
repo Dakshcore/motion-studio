@@ -3,6 +3,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import Link from "next/link";
 import { blocks, groups } from "@/registry";
+import { pruneQueue } from "./queue-actions";
 
 // The site list is read from disk on every request, so a new site shows up without a restart.
 export const dynamic = "force-dynamic";
@@ -137,6 +138,14 @@ export default function Home() {
             </ul>
           ) : null}
           <p className="mt-4 font-mono text-[12px] text-muted">npm run build:stop stops the running job and cancels the queued ones. Times are UTC. Reload to update.</p>
+          <form action={pruneQueue} className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-2" data-queue-prune>
+            <button type="submit" className="border border-line px-3 py-1.5 font-mono text-[12px] hover:border-ink">
+              Prune finished jobs
+            </button>
+            <span className="font-mono text-[12px] text-muted">
+              {jobs.length - waiting.length} finished in the list. Removes old ones and jobs of deleted sites. Queued and running jobs stay.
+            </span>
+          </form>
         </div>
       </section>
 

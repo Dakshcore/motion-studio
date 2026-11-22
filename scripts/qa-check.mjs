@@ -4,7 +4,8 @@
 //   node scripts/qa-check.mjs --url <url> --out <folder>   check any address
 //
 // Four passes: desktop 1440x900 and iPhone 13, each with motion on and with reduced motion.
-// Each pass scrolls the whole page in steps. A pass fails on:
+// Each pass scrolls the whole page in steps. Page time is paused and stepped by the gate, so
+// two runs on an unchanged site give the same screenshots. A pass fails on:
 //   - an uncaught error in the page,
 //   - more than 2px of sideways overflow,
 //   - with reduced motion: an h1, h2 or [data-final] element that is hidden.
@@ -16,9 +17,13 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { buildDir, cleanEnv, killTree, root, siteDir, validName, writeJson } from "./lib.mjs";
+import { buildDir, cleanEnv, killTree, lockPrint, root, siteDir, validName, writeJson } from "./lib.mjs";
 
 const MAX_OVERFLOW = 2;
+// Page time given to one-shot animations to finish before the screenshot.
+const SETTLE_MS = 4000;
+// Page time given to the frozen blocks to draw their fixed frame.
+const FREEZE_MS = 800;
 
 /* Runs in the page. Lists the headings and [data-final] elements a visitor cannot see. */
 function findHidden() {
@@ -78,9 +83,103 @@ function findBlocks() {
   return out;
 }
 
+/* Runs in the page. Resolves when the fonts are in and no picture or video is still loading. */
+async function assetsReady() {
+  await document.fonts.ready;
+  const pending = [...document.images].filter((img) => !img.complete).map((img) => new Promise((r) => ((img.onload = r), (img.onerror = r))));
+  await Promise.all(pending);
+  return true;
+}
+
+/* Runs in the page. Stops every video on its first frame. */
+async function parkVideos() {
+  await Promise.all(
+    [...document.querySelectorAll("video")].map(
+      (v) =>
+        new Promise((resolve) => {
+          v.pause();
+          v.removeAttribute("autoplay");
+          if (v.readyState < 1 || v.currentTime === 0) return resolve();
+          v.addEventListener("seeked", () => resolve(), { once: true });
+          v.currentTime = 0;
+          setTimeout(resolve, 0);
+        }),
+    ),
+  );
+}
+
+/* Runs in the page. A short fingerprint of the layout: page size and every block's box. */
+function layoutPrint() {
+  const d = document.documentElement;
+  const boxes = [...document.querySelectorAll("[data-block]")].map((el) => {
+    const r = el.getBoundingClientRect();
+    return [Math.round(r.left), Math.round(r.top + scrollY), Math.round(r.width), Math.round(r.height)].join(",");
+  });
+  return `${d.scrollWidth}x${d.scrollHeight}|${boxes.join("|")}`;
+}
+
+// The page's clock starts here in every pass and only moves when the gate moves it, so a
+// screenshot is taken at the same moment of every animation in every run.
+const CLOCK_START = new Date("2026-01-01T12:00:00Z");
+const REAL_PAUSE = 30;
+
+/* Runs in the page. Resolves after the browser has really drawn two frames and the page has
+   answered them. Scroll events and IntersectionObserver callbacks arrive with a real frame,
+   not with the stepped clock, so the gate waits for them before it moves page time on.
+   requestAnimationFrame is under the stepped clock, so a fresh observer marks the frame. */
+async function realFrames() {
+  const hop = () =>
+    new Promise((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => resolve();
+      channel.port2.postMessage(0);
+    });
+  for (let n = 0; n < 2; n++) {
+    await new Promise((resolve) => {
+      const io = new IntersectionObserver(() => {
+        io.disconnect();
+        resolve();
+      });
+      io.observe(document.documentElement);
+    });
+    await hop();
+    await hop();
+  }
+}
+
 async function runPass(browser, pass, url, out) {
   const context = await browser.newContext(pass.context);
   const page = await context.newPage();
+  const began = Date.now();
+  // Page time (timers, animation frames, Date, performance.now) is paused and stepped by
+  // hand. `tick` lets real events land (scroll, loads), then runs the page for that long.
+  await page.clock.install({ time: CLOCK_START });
+  await page.clock.pauseAt(new Date(CLOCK_START.getTime() + 1000));
+  const tick = async (ms) => {
+    await page.evaluate(realFrames);
+    await page.waitForTimeout(REAL_PAUSE);
+    await page.clock.runFor(ms);
+  };
+  const idle = () => page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  // Real time, not page time: waits until the page has stopped changing its own DOM (late
+  // scripts mounting a canvas, for example), so page time starts from the same state in
+  // every run. Gives up after five seconds.
+  const quiet = async () => {
+    let last = -1;
+    let same = 0;
+    for (let look = 0; look < 50 && same < 3; look++) {
+      await page.waitForTimeout(100);
+      const count = await page.evaluate(() => {
+        if (window.__qaChanges === undefined) {
+          window.__qaChanges = 0;
+          new MutationObserver((list) => (window.__qaChanges += list.length)).observe(document.documentElement, { subtree: true, childList: true, attributes: true });
+        }
+        return window.__qaChanges;
+      });
+      same = count === last ? same + 1 : 0;
+      last = count;
+    }
+  };
   const result = { id: pass.id, pass: true, pageErrors: [], overflowPx: 0, hidden: [], wide: [], blocks: [], consoleErrors: [], failedRequests: [], screenshot: `${pass.id}.png` };
   page.on("pageerror", (e) => result.pageErrors.push(String(e.message || e).slice(0, 500)));
   page.on("console", (m) => m.type() === "error" && result.consoleErrors.push(m.text().slice(0, 500)));
@@ -89,7 +188,13 @@ async function runPass(browser, pass, url, out) {
 
   try {
     await page.goto(url, { waitUntil: "load", timeout: 60000 });
-    await page.waitForTimeout(1200);
+    await idle();
+    await page.evaluate(assetsReady);
+    await quiet();
+    await tick(600);
+    await idle();
+    await quiet();
+    await tick(600);
 
     const height = pass.context.viewport.height;
     let y = 0;
@@ -102,19 +207,82 @@ async function runPass(browser, pass, url, out) {
       if (y + height >= size.height) break;
       y += Math.round(height * 0.8);
       await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), y);
-      await page.waitForTimeout(220);
+      await tick(220);
     }
 
     if (pass.reduce) result.hidden = await page.evaluate(findHidden);
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-    await page.waitForTimeout(400);
+    // Back to the top, and checked: a smooth-scroll library that is still easing toward the
+    // last step can pull the page back down, so ask until the page stays at 0 twice.
+    const toTop = async () => {
+      for (let look = 0, held = 0; look < 20 && held < 2; look++) {
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+        await tick(400);
+        held = (await page.evaluate(() => window.scrollY)) === 0 ? held + 1 : 0;
+      }
+    };
+    await toTop();
+    // Settle: everything loaded, every one-shot animation run to its end, videos parked,
+    // and the layout the same for two looks in a row.
+    await idle();
+    await page.evaluate(assetsReady);
+    await quiet();
+    await tick(SETTLE_MS);
+    // Blocks that draw frame by frame hold one fixed frame from here on (useStill in
+    // motion/core.ts). They ran normally for the whole pass up to this point.
+    await page.evaluate(() => {
+      document.documentElement.setAttribute("data-motion-freeze", "");
+      window.dispatchEvent(new Event("motion:freeze"));
+    });
+    await quiet();
+    await tick(FREEZE_MS);
+    await quiet();
+    await tick(200);
+    await page.evaluate(parkVideos);
+    let print = "";
+    for (let look = 0; look < 10; look++) {
+      await tick(200);
+      const now = await page.evaluate(layoutPrint);
+      if (now === print) break;
+      print = now;
+    }
     if (result.overflowPx > MAX_OVERFLOW) result.wide = await page.evaluate(findWide, MAX_OVERFLOW);
+    await toTop();
     result.blocks = await page.evaluate(findBlocks);
-    await page.screenshot({ path: path.join(out, result.screenshot), fullPage: true });
+    result.scrollY = await page.evaluate(() => window.scrollY);
+    // End CSS transitions and finite CSS animations, and reset endless ones.
+    await page.evaluate(() => {
+      for (const anim of document.getAnimations()) {
+        const endless = anim.effect?.getComputedTiming().endTime === Infinity;
+        try {
+          if (endless) anim.cancel();
+          else anim.finish();
+        } catch {}
+      }
+    });
+    // The whole page in one picture, without resizing the viewport. A full-page screenshot
+    // that resizes it fires resize handlers on a paused clock: canvases clear and never
+    // redraw, and scroll-driven layout is measured again half way.
+    const full = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }));
+    // The capture resizes a phone page for a moment. Hold every canvas and what holds it at
+    // its size, and keep the resize from the page's own handlers, so no canvas is cleared.
+    await page.evaluate(() => {
+      window.addEventListener("resize", (e) => e.stopImmediatePropagation(), true);
+      for (const canvas of document.querySelectorAll("canvas")) {
+        const chain = [];
+        for (let el = canvas; el && el !== document.body; el = el.parentElement) chain.push([el, el.getBoundingClientRect()]);
+        for (const [el, r] of chain) Object.assign(el.style, { width: `${r.width}px`, height: `${r.height}px`, minHeight: "0", maxHeight: "none" });
+      }
+    });
+    await page.waitForTimeout(100);
+    const cdp = await context.newCDPSession(page);
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: full.width, height: full.height, scale: pass.scale ?? 1 } });
+    fs.writeFileSync(path.join(out, result.screenshot), Buffer.from(shot.data, "base64"));
+    await cdp.detach();
   } catch (e) {
     result.pageErrors.push(`The check could not finish: ${String(e.message || e).slice(0, 300)}`);
   }
   await context.close();
+  result.seconds = Math.round((Date.now() - began) / 100) / 10;
 
   result.failures = [
     ...result.pageErrors.map((e) => `page error: ${e}`),
@@ -146,11 +314,15 @@ export async function runGate({ url, out, site = "" }) {
 
   const { defaultBrowserType: _unused, ...iphone } = devices["iPhone 13"];
   const desktop = { viewport: { width: 1440, height: 900 } };
+  // The phone pages run at pixel ratio 1 and the picture is scaled up to the phone's 3 at
+  // capture. The capture itself runs at ratio 1, and a page whose ratio changes under a
+  // paused clock clears its canvases and cannot redraw them.
+  const phone = { ...iphone, deviceScaleFactor: 1 };
   const passes = [
     { id: "desktop-motion", context: { ...desktop, reducedMotion: "no-preference" } },
     { id: "desktop-reduce", reduce: true, context: { ...desktop, reducedMotion: "reduce" } },
-    { id: "iphone13-motion", context: { ...iphone, reducedMotion: "no-preference" } },
-    { id: "iphone13-reduce", reduce: true, context: { ...iphone, reducedMotion: "reduce" } },
+    { id: "iphone13-motion", scale: 3, context: { ...phone, reducedMotion: "no-preference" } },
+    { id: "iphone13-reduce", reduce: true, scale: 3, context: { ...phone, reducedMotion: "reduce" } },
   ];
 
   const browser = await chromium.launch();
@@ -160,7 +332,7 @@ export async function runGate({ url, out, site = "" }) {
   } finally {
     await browser.close();
   }
-  const report = { site, url, checked: new Date().toISOString(), pass: results.every((r) => r.pass), passes: results };
+  const report = { site, url, checked: new Date().toISOString(), lock: site ? lockPrint(site) : "", pass: results.every((r) => r.pass), passes: results };
   writeJson(path.join(out, "report.json"), report);
   return report;
 }
@@ -242,7 +414,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
 
   if (report.error) console.log(`FAIL  ${report.error}`);
   for (const p of report.passes) {
-    console.log(`${p.pass ? "pass" : "FAIL"}  ${p.id}  overflow ${p.overflowPx}px, ${p.consoleErrors.length} console errors, ${p.failedRequests.length} failed requests`);
+    console.log(`${p.pass ? "pass" : "FAIL"}  ${p.id}  ${p.seconds ?? "?"}s, overflow ${p.overflowPx}px, ${p.consoleErrors.length} console errors, ${p.failedRequests.length} failed requests`);
     for (const f of p.failures) console.log(`      ${f}`);
   }
   console.log(report.pass ? "\nQA gate: pass" : "\nQA gate: FAIL");

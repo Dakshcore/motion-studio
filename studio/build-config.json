@@ -8,17 +8,15 @@
     "maxCostUsd": 2,
     "maxMinutes": 8
   },
+  "queue": {
+    "pruneDays": 14
+  },
   "scope": {
     "visualThreshold": 0.02,
     "pixelTolerance": 24,
     "movePx": 6,
     "animatedBlocks": [
-      "BlobHero",
-      "GlassScene",
-      "ShaderHero",
-      "ShardScene",
-      "VideoHero",
-      "VideoScrub"
+      "GlassScene"
     ]
   }
 }

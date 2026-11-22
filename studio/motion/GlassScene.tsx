@@ -6,7 +6,7 @@ import { Environment, Lightformer, MeshTransmissionMaterial } from "@react-three
 import { Bloom, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
 import { easing } from "maath";
 import * as THREE from "three";
-import { ScrollTrigger, useMotion, useReducedMotion } from "./core";
+import { ScrollTrigger, useMotion, useReducedMotion, useStill } from "./core";
 
 type Shape = "knot" | "ring" | "gem" | "orb";
 
@@ -78,6 +78,7 @@ function Glass({
     const ry = t * 0.12 + p * Math.PI * 1.5 + x * 0.4;
     if (still) {
       g.rotation.set(rx, ry, 0);
+      g.position.set(0, 0, 0);
       state.camera.position.set(0, 0, 5.2);
     } else {
       easing.dampE(g.rotation, [rx, ry, 0], 0.25, delta);
@@ -155,6 +156,7 @@ export function GlassScene({
 }: Props) {
   const progress = useRef(0);
   const reduced = useReducedMotion();
+  const still = useStill();
   const lite = useSyncExternalStore(noop, isLite, () => false);
   const [inView, setInView] = useState(true);
 
@@ -191,10 +193,10 @@ export function GlassScene({
             dpr={lite ? [1, 1.25] : [1, 1.75]}
             camera={{ position: [0, 0, 5.2], fov: 38 }}
             gl={{ antialias: true, powerPreference: "high-performance" }}
-            frameloop={reduced ? "demand" : inView ? "always" : "never"}
+            frameloop={still ? "demand" : inView ? "always" : "never"}
           >
             <color attach="background" args={[ground]} />
-            <Glass progress={progress} shape={shape} tint={tint} accent={accent} still={reduced} lite={lite} />
+            <Glass progress={progress} shape={shape} tint={tint} accent={accent} still={still} lite={lite} />
           </Canvas>
         </div>
         <div className="relative h-full" data-final>{children}</div>

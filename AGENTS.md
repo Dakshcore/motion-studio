@@ -23,6 +23,9 @@ A private workspace for building motion-heavy client sites. Nothing here is publ
 - `npm run migrate -- <name> [--dry-run]`: give a site made before the publish gate its `site.config.json`, `placeholders.json`, `review.json` and the layout and robots wiring. It never changes page content.
 - `npm run content-request -- <name>`: write `sites/<name>/.studio-build/content-request/content-request.html`, one offline file to send to the client. It lists every open placeholder and saves `answers.json`.
 - `npm run content-import -- <name> <answers.json>`: check the answers and add them to `brief.md` and the review notes. It does not edit the site source. A fix pass does.
+- `npm run rollback -- <name> [--to pre-build|pre-fix|pre-migrate|pre-sync] [--dry-run]`: put one site's folder back to a snapshot. Nothing outside `sites/<name>` is touched. Run `npm run qa` afterwards.
+- `npm run queue -- prune [--dry-run]`: remove finished jobs older than `queue.pruneDays` (in `studio/build-config.json`) and finished jobs of deleted sites. Queued and running jobs are never removed. `npm run queue -- list` prints the queue.
+- `npm run migrate -- <name> --sync-blocks`: migrate, then replace `motion/` with the studio's blocks under its own `pre-sync` and `post-sync` snapshots. With `--dry-run` it lists the files it would change.
 
 ## Safety rules (Phase 1)
 
@@ -47,7 +50,15 @@ A private workspace for building motion-heavy client sites. Nothing here is publ
 - Client content comes in through `content-request` and `content-import` only. The import refuses unknown ids, empty answers and a file for another site. Imported text lands in `brief.md` under "Client answers" and as one review note per answer. A placeholder entry then carries `source: { file, importedAt }`.
 - `studio/queue.json` holds the jobs: `{ id, site, kind, state, queuedAt, startedAt, finishedAt }`. States: queued, running, done, failed, failed-budget, stopped, cancelled. `scripts/queue.mjs` owns the file. A queued job needs no process, so it survives a restart. A job left "running" with a dead process is marked "stopped" at the next read, and the next job starts. The studio home page shows the queue.
 - The scope report has two halves, both advice. Source: each changed line is given to the JSX element of its block, read with the TypeScript compiler, as a path (`Outer > Inner`). Visual: `scripts/visual-diff.mjs` compares each block's box in the QA screenshots from before the fix (`.studio-build/qa-pre`) and after it. Limits are the `scope` key of `studio/build-config.json`: `visualThreshold`, `pixelTolerance`, `movePx`, `animatedBlocks`.
-- A block that draws on a canvas or plays video must be listed in `scope.animatedBlocks`, or every fix will warn about it.
+- A block whose picture is not repeatable must be listed in `scope.animatedBlocks`, or every fix will warn about it. Since Phase 4 only `GlassScene` is listed. Measure a new canvas or video block with `scripts/fixtures/noise.mjs` before deciding.
+
+## Snapshots, stable screenshots and pruning (Phase 4)
+
+- A snapshot (`snapshot(label, name)` in `scripts/lib.mjs`) commits only `sites/<name>`. Uncommitted work anywhere else is left alone, staged or not, and a job's `result.json` lists it under `outsideUncommitted`. Rollback restores only that folder.
+- The QA gate runs every pass on a paused page clock that it steps by hand, waits for fonts, images and DOM changes to stop, scrolls back to the top until the page stays there, and before the screenshot tells the page to freeze: it sets `data-motion-freeze` on `<html>` and fires `motion:freeze`. A block that draws frame by frame must read `useStill()` from `motion/core.ts` and hold one fixed frame when it is true (time 0, pointer at rest, loop on demand). `useStill()` is also true under reduced motion. The picture is one capture of the whole page that does not resize the desktop viewport. The phone passes run at pixel ratio 1 and are scaled to 3 in the capture, so a block sees `devicePixelRatio` 1 there.
+- `node scripts/fixtures/noise.mjs <name> [--runs N]` (or `--url <url> --out <folder>`) measures the screenshot noise: it runs the gate N times on an unchanged page and prints the largest changed-pixel share per block per pass. Use it before adding a block to, or taking one off, `scope.animatedBlocks`.
+- In the scope report each before/after pair has a `kind`: `pixels` (the block's own box) or `moved` (the same strip of the page from both screenshots, with the block outlined).
+- Publish also refuses when the root `package-lock.json` changed after the QA report. The report stores a print of the lockfile that leaves out other sites' entries, so making or deleting another site does not make a report stale.
 
 ## How a site gets made
 

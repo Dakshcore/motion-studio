@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { useReducedMotion } from "./core";
+import { useStill } from "./core";
 
 type Props = {
   /** Three colours: ground, main, highlight. */
@@ -73,9 +73,17 @@ const fragment = /* glsl */ `
   }
 `;
 
-function Plane({ colors, speed, grain }: Required<Pick<Props, "colors" | "speed" | "grain">>) {
+function Plane({ colors, speed, grain, still }: Required<Pick<Props, "colors" | "speed" | "grain">> & { still: boolean }) {
   const mat = useRef<THREE.ShaderMaterial>(null);
   const target = useRef(new THREE.Vector2(0.5, 0.5));
+  const invalidate = useThree((s) => s.invalidate);
+
+  // The loop draws on demand when still, so ask for the still frame.
+  useEffect(() => {
+    if (!still) return;
+    const ids = [0, 150, 500].map((ms) => window.setTimeout(() => invalidate(), ms));
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [still, invalidate]);
 
   const args = useMemo(
     () =>
@@ -108,11 +116,13 @@ function Plane({ colors, speed, grain }: Required<Pick<Props, "colors" | "speed"
   useFrame((state, delta) => {
     const u = mat.current?.uniforms;
     if (!u) return;
-    u.uTime.value += delta * speed;
+    // The still frame is always the same frame: time is 0, whenever the block went still.
+    u.uTime.value = still ? 0 : u.uTime.value + delta * speed;
     u.uScroll.value = window.scrollY / window.innerHeight;
     u.uGrain.value = grain;
     u.uRes.value.set(state.size.width, state.size.height);
-    u.uPointer.value.lerp(target.current, 1 - Math.exp(-delta * 4));
+    if (still) u.uPointer.value.set(0.5, 0.5);
+    else u.uPointer.value.lerp(target.current, 1 - Math.exp(-delta * 4));
     u.uA.value.set(colors[0]);
     u.uB.value.set(colors[1]);
     u.uC.value.set(colors[2]);
@@ -138,7 +148,7 @@ export function ShaderHero({
   className = "absolute inset-0",
 }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const [inView, setInView] = useState(true);
 
   useEffect(() => {
@@ -156,7 +166,7 @@ export function ShaderHero({
         gl={{ antialias: false, powerPreference: "high-performance" }}
         frameloop={reduced ? "demand" : inView ? "always" : "never"}
       >
-        <Plane colors={colors} speed={speed} grain={grain} />
+        <Plane colors={colors} speed={speed} grain={grain} still={reduced} />
       </Canvas>
     </div>
   );

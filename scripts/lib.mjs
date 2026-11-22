@@ -1,6 +1,7 @@
 // Shared by the build, QA, placeholder and publish scripts.
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -119,6 +120,21 @@ export function snapshot(label, name) {
   if (made.status !== 0) return (made.stderr || "git commit-tree failed").trim();
   const moved = git("update-ref", "-m", `snapshot: ${message}`, "HEAD", made.stdout.trim());
   return moved.status === 0 ? "" : (moved.stderr || "git update-ref failed").trim();
+}
+
+/**
+ * A print of the root package-lock.json as one site sees it: every package entry except
+ * those of the other sites. Making or deleting another site does not change it; a changed
+ * dependency does. "" when there is no readable lockfile.
+ */
+export function lockPrint(name) {
+  const lock = readJson(path.join(root, "package-lock.json"));
+  if (!lock?.packages) return "";
+  const mine = `sites/${name}`;
+  const other = (p) => typeof p === "string" && p.startsWith("sites/") && p !== mine && !p.startsWith(mine + "/");
+  const kept = Object.entries(lock.packages).filter(([key, value]) => !other(key) && !(value?.link && other(value.resolved)));
+  kept.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return crypto.createHash("sha256").update(JSON.stringify(kept)).digest("hex").slice(0, 16);
 }
 
 /** Uncommitted files outside one site's folder: ["M studio/app/page.tsx", ...]. */

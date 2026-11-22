@@ -10,6 +10,9 @@
 // An unflagged block is warned about when its share is above the threshold, or when it
 // moved or changed size and no flagged block changed size in that pass (a flagged block
 // that grows pushes everything below it, and that is expected).
+// Every block that changed or moved gets a before/after pair. "pixels": the block's own box,
+// cut from each screenshot. "moved": the same strip of the page from each screenshot, full
+// width, with the block's box outlined, so the move itself can be seen.
 // Blocks that draw on a canvas or play video ("animatedBlocks" in the config) never give
 // the same picture twice. For them, and for any block whose box overlaps one, a pixel
 // difference is recorded but not warned about. Their position and size are still checked.
@@ -29,7 +32,7 @@ export function scopeConfig() {
 }
 
 /* Runs in the page. */
-async function compareInPage({ before, after, boxes, tolerance, threshold }) {
+async function compareInPage({ before, after, boxes, tolerance, threshold, movePx }) {
   const load = (src) =>
     new Promise((resolve, reject) => {
       const img = new Image();
@@ -58,6 +61,30 @@ async function compareInPage({ before, after, boxes, tolerance, threshold }) {
     return cut(img, r, r.w, r.h, scale).toDataURL("image/png");
   };
 
+  // The same strip of both pages, full width, with one box outlined in each.
+  const context = (ra, rb) => {
+    const pad = 160;
+    const top = Math.max(0, Math.min(ra.y, rb.y) - pad);
+    const bottom = Math.max(ra.y + ra.h, rb.y + rb.h) + pad;
+    const width = Math.max(a.naturalWidth, b.naturalWidth);
+    const scale = Math.min(1, 700 / width, 1400 / (bottom - top));
+    const draw = (img, r) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round((bottom - top) * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#808080";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const h = Math.max(0, Math.min(bottom, img.naturalHeight) - top);
+      if (h > 0) ctx.drawImage(img, 0, top, img.naturalWidth, h, 0, 0, img.naturalWidth * scale, h * scale);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#ff2d8a";
+      ctx.strokeRect(r.x * scale + 1.5, (r.y - top) * scale + 1.5, r.w * scale - 3, r.h * scale - 3);
+      return canvas.toDataURL("image/png");
+    };
+    return [draw(a, ra), draw(b, rb)];
+  };
+
   const out = [];
   for (const box of boxes) {
     const ra = rect(a, box.pre);
@@ -81,9 +108,12 @@ async function compareInPage({ before, after, boxes, tolerance, threshold }) {
       item.share = (changed / (da.length / 4)) * (shared / largest) + (largest - shared) / largest;
       item.moved = { dx: rb.x - ra.x, dy: rb.y - ra.y, dw: rb.w - ra.w, dh: rb.h - ra.h };
     }
+    const m = item.moved;
     if (item.share > threshold) {
       if (ra && ra.w > 0 && ra.h > 0) item.beforePng = picture(a, ra);
       if (rb && rb.w > 0 && rb.h > 0) item.afterPng = picture(b, rb);
+    } else if (m && (Math.abs(m.dx) > movePx || Math.abs(m.dy) > movePx || Math.abs(m.dw) > movePx || Math.abs(m.dh) > movePx)) {
+      [item.beforePng, item.afterPng] = context(ra, rb);
     }
     out.push(item);
   }
@@ -102,7 +132,7 @@ function keyed(blocks) {
 /**
  * Compares two QA folders. `flagged` is the list of blocks the fix was asked to touch.
  * Returns { ok, error, threshold, tolerance, movePx, passes: [{ id, pageGrew, blocks }], warnings }.
- * Pictures of every block over the threshold are written to `picturesDir`.
+ * Pictures of every block that changed or moved are written to `picturesDir`.
  */
 export async function visualCheck(preDir, postDir, flagged, picturesDir) {
   const config = scopeConfig();
@@ -130,7 +160,7 @@ export async function visualCheck(preDir, postDir, flagged, picturesDir) {
       const keys = [...new Set([...a.map((x) => x.key), ...b.map((x) => x.key)])];
       const boxes = keys.map((key) => ({ key, block: key.split("#")[0], pre: a.find((x) => x.key === key) ?? null, post: b.find((x) => x.key === key) ?? null }));
       const data = (file) => `data:image/png;base64,${fs.readFileSync(file).toString("base64")}`;
-      const compared = await page.evaluate(compareInPage, { before: data(fileA), after: data(fileB), boxes, tolerance: config.pixelTolerance, threshold: config.visualThreshold });
+      const compared = await page.evaluate(compareInPage, { before: data(fileA), after: data(fileB), boxes, tolerance: config.pixelTolerance, threshold: config.visualThreshold, movePx: config.movePx });
 
       const big = (m) => m && (Math.abs(m.dx) > config.movePx || Math.abs(m.dy) > config.movePx || Math.abs(m.dw) > config.movePx || Math.abs(m.dh) > config.movePx);
       const resized = (m) => m && (Math.abs(m.dw) > config.movePx || Math.abs(m.dh) > config.movePx);
@@ -167,10 +197,12 @@ export async function visualCheck(preDir, postDir, flagged, picturesDir) {
           }
         }
         why = reasons.join("; ");
-        const entry = { key: x.key, block: x.block, share, moved: x.moved, flagged: isFlagged, animated, changed, warn, why, before: "", after: "" };
-        if (changed) {
+        // "pixels": the block's own picture changed. "moved": only its place or size did.
+        const kind = changed ? "pixels" : moved ? "moved" : "";
+        const entry = { key: x.key, block: x.block, share, moved: x.moved, flagged: isFlagged, animated, changed, kind, warn, why, before: "", after: "" };
+        if (kind) {
           fs.mkdirSync(picturesDir, { recursive: true });
-          const stem = `${after.id}-${x.key.replace("#", "-").toLowerCase()}`.replace(/[^a-z0-9-]/g, "");
+          const stem = `${after.id}-${x.key.replace("#", "-").toLowerCase()}${kind === "moved" ? "-moved" : ""}`.replace(/[^a-z0-9-]/g, "");
           for (const [side, png] of [["before", x.beforePng], ["after", x.afterPng]]) {
             if (!png) continue;
             fs.writeFileSync(path.join(picturesDir, `${stem}-${side}.png`), Buffer.from(png.split(",")[1], "base64"));

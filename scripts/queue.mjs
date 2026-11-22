@@ -1,6 +1,7 @@
 // The job queue: studio/queue.json. Builds and fix passes, one at a time, in order.
 //   node scripts/queue.mjs list     print the queue as JSON (also starts the worker if jobs wait)
 //   node scripts/queue.mjs work     the worker: runs queued jobs until none is left
+//   npm run queue -- prune [--dry-run]   remove old finished jobs and jobs of deleted sites
 //
 // A job is { id, site, kind, state, queuedAt, startedAt, finishedAt } plus what the runner
 // needs (fixJob, stub) and the pid while it runs. States: queued, running, then done,
@@ -13,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { alive, buildDir, readJson, root, writeJson } from "./lib.mjs";
+import { alive, buildDir, readJson, root, siteDir, writeJson } from "./lib.mjs";
 
 const queueFile = path.join(root, "studio", "queue.json");
 const guard = path.join(root, "studio", ".queue-guard");
@@ -146,6 +147,37 @@ export function myTurn(id) {
   });
 }
 
+/** How many days a finished job is kept: "queue.pruneDays" in studio/build-config.json. */
+export function pruneDays() {
+  const days = readJson(path.join(root, "studio", "build-config.json"), {})?.queue?.pruneDays;
+  return typeof days === "number" && days >= 0 ? days : 14;
+}
+
+/**
+ * Removes finished jobs older than the configured number of days, and finished jobs whose
+ * site folder is gone. A queued or running job is never removed, whatever its site or age.
+ */
+export function prune({ dry = false, at = Date.now() } = {}) {
+  const days = pruneDays();
+  const limit = at - days * 24 * 60 * 60 * 1000;
+  return locked((q) => {
+    reconcile(q);
+    const removed = [];
+    const kept = [];
+    for (const job of q.jobs) {
+      let why = "";
+      if (!ACTIVE.includes(job.state)) {
+        if (!fs.existsSync(path.join(siteDir(job.site), "package.json"))) why = "its site no longer exists";
+        else if (Date.parse(job.finishedAt ?? job.queuedAt) < limit) why = `finished more than ${days} day${days === 1 ? "" : "s"} ago`;
+      }
+      if (why) removed.push({ id: job.id, site: job.site, kind: job.kind, state: job.state, finishedAt: job.finishedAt, why });
+      else kept.push(job);
+    }
+    if (!dry) q.jobs = kept;
+    return { days, dry, removed, kept: kept.length, active: kept.filter((j) => ACTIVE.includes(j.state)).length };
+  });
+}
+
 /** Starts the worker, cut loose from this process, unless one is alive or nothing waits. */
 export function ensureWorker(queue = readQueue({ start: false })) {
   if (queue.worker || !queue.jobs.some((j) => j.state === "queued" && !j.foreground)) return;
@@ -210,8 +242,15 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const command = process.argv[2];
   if (command === "work") await work();
   else if (command === "list") console.log(JSON.stringify({ ok: true, ...readQueue() }));
-  else {
-    console.error("Commands: list, work.");
+  else if (command === "prune") {
+    const out = prune({ dry: process.argv.includes("--dry-run") });
+    if (process.argv.includes("--json")) console.log(JSON.stringify({ ok: true, ...out }));
+    else {
+      for (const j of out.removed) console.log(`${out.dry ? "would remove" : "removed"} ${j.id}  ${j.site} ${j.kind} ${j.state}: ${j.why}`);
+      console.log(`${out.dry ? "Dry run. Would remove" : "Removed"} ${out.removed.length} job${out.removed.length === 1 ? "" : "s"}. ${out.kept} kept, ${out.active} of them queued or running. Finished jobs are kept for ${out.days} day${out.days === 1 ? "" : "s"}.`);
+    }
+  } else {
+    console.error("Commands: list, work, prune [--dry-run].");
     process.exit(1);
   }
 }

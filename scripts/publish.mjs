@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { buildDir, readJson, siteDir, validName, writeJson } from "./lib.mjs";
+import { buildDir, lockPrint, readJson, siteDir, validName, writeJson } from "./lib.mjs";
 import { syncPlaceholders } from "./placeholders.mjs";
 import { readReview, setStatus } from "./review-lib.mjs";
 
@@ -72,6 +72,11 @@ if (!report) {
   walk(dir);
   if (!Number.isFinite(checked) || newest > checked) {
     reasons.push(`The site changed after its QA report (${newestFile}). Run: npm run qa -- ${name}`);
+  }
+  // The root lockfile decides which versions the build installs. The report holds a print
+  // of it as this site saw it; other sites' entries are left out of the print.
+  if ((report.lock ?? "") !== lockPrint(name)) {
+    reasons.push(`package-lock.json changed after the QA report${report.lock ? "" : " (the report is from before this check existed)"}. Run: npm run qa -- ${name}`);
   }
 }
 

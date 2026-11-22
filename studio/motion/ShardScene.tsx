@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { ScrollTrigger, useMotion, useReducedMotion } from "./core";
+import { ScrollTrigger, useMotion, useReducedMotion, useStill } from "./core";
 
 type Props = {
   /** HTML laid over the canvas. It can read scroll progress from the CSS variable --p. */
@@ -107,6 +107,15 @@ function Shards({ progress, color, accent, assemble, still }: ShardsProps) {
   const mat = useRef<THREE.ShaderMaterial>(null);
   const pointer = useRef(new THREE.Vector2());
   const geometry = useMemo(() => makeShards(), []);
+  const invalidate = useThree((s) => s.invalidate);
+
+  // The loop draws on demand when still, so ask for the still frame.
+  useEffect(() => {
+    if (!still) return;
+    const ids = [0, 150, 500].map((ms) => window.setTimeout(() => invalidate(), ms));
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [still, invalidate]);
+
   const args = useMemo(
     () =>
       [
@@ -140,14 +149,14 @@ function Shards({ progress, color, accent, assemble, still }: ShardsProps) {
     const g = group.current;
     if (!u || !g) return;
     const p = progress.current ?? 0;
-    u.uTime.value += still ? 0 : delta;
+    u.uTime.value = still ? 0 : u.uTime.value + delta;
     u.uExplode.value = assemble ? 1 - p : p;
     u.uColor.value.set(color);
     u.uAccent.value.set(accent);
     g.rotation.y = u.uTime.value * 0.15 + p * Math.PI;
     g.rotation.x = 0.25 + p * 0.5;
     // Camera parallax: ease toward the pointer, keep looking at the centre.
-    const k = 1 - Math.exp(-delta * 3);
+    const k = still ? 1 : 1 - Math.exp(-delta * 3);
     state.camera.position.x += (pointer.current.x * 0.7 - state.camera.position.x) * k;
     state.camera.position.y += (pointer.current.y * 0.45 - state.camera.position.y) * k;
     state.camera.lookAt(0, 0, 0);
@@ -178,6 +187,7 @@ export function ShardScene({
 }: Props) {
   const progress = useRef(0);
   const reduced = useReducedMotion();
+  const still = useStill();
   const ref = useMotion<HTMLElement>(({ root, motion }) => {
     if (!motion) return;
     ScrollTrigger.create({
@@ -207,9 +217,9 @@ export function ShardScene({
             dpr={[1, 1.75]}
             camera={{ position: [0, 0, 5.2], fov: 38 }}
             gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
-            frameloop={reduced ? "demand" : "always"}
+            frameloop={still ? "demand" : "always"}
           >
-            <Shards progress={progress} color={color} accent={accent} assemble={assemble && !reduced} still={reduced} />
+            <Shards progress={progress} color={color} accent={accent} assemble={assemble && !reduced} still={still} />
           </Canvas>
         </div>
         <div className="relative h-full" data-final>{children}</div>

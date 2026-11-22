@@ -394,12 +394,18 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
               ) : null}
               {state.scope.visual.passes.flatMap((p) =>
                 p.blocks
-                  .filter((b) => b.changed && (b.before || b.after))
+                  .filter((b) => (b.changed || b.kind === "moved") && (b.before || b.after))
                   .map((b) => (
-                    <figure key={`${p.id}-${b.key}`} className="mb-6 border-b border-line pb-6" data-visual-pair={b.block}>
+                    <figure key={`${p.id}-${b.key}`} className="mb-6 border-b border-line pb-6" data-visual-pair={b.block} data-visual-kind={b.kind === "moved" ? "moved" : "pixels"}>
                       <figcaption className="mb-2 flex items-baseline gap-4 font-mono text-[13px]">
                         <span>
-                          {b.block} <span className="text-muted">/ {p.id} / {(b.share * 100).toFixed(2)}% changed</span>
+                          {b.block}{" "}
+                          <span className="text-muted">
+                            / {p.id} / {b.kind === "moved" && b.moved ? `x ${b.moved.dx}px, y ${b.moved.dy}px, width ${b.moved.dw}px, height ${b.moved.dh}px, shown in the page with the block outlined` : `${(b.share * 100).toFixed(2)}% changed`}
+                          </span>
+                        </span>
+                        <span className="border border-line px-2 py-0.5 text-[12px]" data-visual-label>
+                          {b.kind === "moved" ? "moved" : "pixels changed"}
                         </span>
                         <Tag ok={!b.warn}>{b.flagged ? "flagged" : b.warn ? "not flagged" : "explained"}</Tag>
                       </figcaption>
