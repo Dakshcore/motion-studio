@@ -1,1 +1,8 @@
-[{"id":"brief-contact","block":"brief","need":"contact address for the site","status":"open"}]
+[
+  {
+    "id": "brief-contact",
+    "block": "brief",
+    "need": "contact address for the site",
+    "status": "open"
+  }
+]
