@@ -1,0 +1,264 @@
+// Runs one unattended build of a site, start to finish, in its own process.
+//   node scripts/build-runner.mjs <name> --detach   check, start in the background, return at once
+//   node scripts/build-runner.mjs <name>            run in this process
+//
+// Steps: snapshot commit "pre-build", Claude Code in the site folder under
+// studio/build-locks.json, placeholder scan, snapshot commit "post-build", QA gate.
+// Limits come from studio/build-config.json. Live state is in
+// sites/<name>/.studio-build/status.json and the outcome in result.json.
+//
+// The build is `claude -p`. It never commits: the two snapshot commits are made here.
+import fs from "node:fs";
+import path from "node:path";
+import readline from "node:readline";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { alive, buildConfig, buildDir, cleanEnv, killTree, readJson, root, siteDir, snapshot, validName, writeJson } from "./lib.mjs";
+import { syncPlaceholders } from "./placeholders.mjs";
+import { qaSite } from "./qa-check.mjs";
+
+const args = process.argv.slice(2);
+const name = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--stub");
+// For tests only: a script that stands in for Claude Code and prints the same kind of log.
+const stub = args.includes("--stub") ? path.resolve(args[args.indexOf("--stub") + 1] ?? "") : null;
+const locks = path.join(root, "studio", "build-locks.json");
+
+const TOOLS = ["Read", "Glob", "Grep", "Bash(npm run build)", "Bash(npm run lint)"];
+
+const prompt = (site) => `Build this client site from brief.md. You are in the site's folder, sites/${site}, inside the motion-studio workspace.
+
+Read ../../AGENTS.md first and follow it from step 2 to step 4.
+- Where the brief says "not set", that is a design choice: choose something that fits the rest of the brief.
+- Where the brief says [CLIENT: ...], that is a fact only the client can give. Never make it up. Wherever the page needs that fact, write the same [CLIENT: ...] marker in the copy.
+- Set colours and type in app/globals.css and app/layout.tsx, then build app/page.tsx from the blocks in ./motion. Use the signature moment from the brief once.
+- ./motion/slots.json lists the content each block needs. If the brief does not supply a slot, either pick another block or write [CLIENT: what is needed] in that slot.
+- Write first-draft copy from what the brief says. No lorem ipsum. No invented names, numbers, prices, dates, addresses, client logos, awards or testimonials: use a [CLIENT: ...] marker for each of those.
+- If a block needs a video or image the client has not supplied, do not use that block. Pick another.
+- Do not change site.config.json, app/robots.ts or the robots line in app/layout.tsx. The site stays hidden from search engines until the owner publishes it.
+- This is Next.js 16. Read ../../node_modules/next/dist/docs before using an API you are unsure of.
+- Only change files inside this folder. Do not touch .studio-build. Do not deploy, commit, or install packages.
+- The only commands you may run are exactly "npm run build" and "npm run lint", in this folder, with no cd. Every other command is blocked.
+- Run "npm run build" and "npm run lint" and fix problems until both pass. You cannot open a browser, so say that the motion was not checked by eye.
+- Last, replace the "Open items" list in brief.md with what is still a placeholder or a guess.
+
+End with a short plain summary: what you built, which choices you made for "not set" answers, and what the owner should check.`;
+
+const fail = (message) => {
+  console.log(JSON.stringify({ started: false, error: message }));
+  process.exit(1);
+};
+
+if (!validName(name) || !fs.existsSync(path.join(siteDir(name), "brief.md"))) fail("That site does not exist.");
+if (!stub && !fs.existsSync(locks)) fail("studio/build-locks.json is missing. The build will not run without its locks.");
+if (!stub && !readJson(locks)) fail("studio/build-locks.json is not valid JSON. The build will not run without its locks.");
+
+const dir = buildDir(name);
+const statusFile = path.join(dir, "status.json");
+const before = readJson(statusFile);
+if (before?.state === "running" && alive(before.runnerPid)) fail("A build of this site is already running.");
+
+if (args.includes("--detach")) {
+  // A second process, cut loose from this one. This one ends now, so nothing that stops
+  // the studio (or its whole process tree) can reach the build.
+  fs.mkdirSync(dir, { recursive: true });
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...args.filter((a) => a !== "--detach")], {
+    cwd: root,
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true,
+  });
+  child.unref();
+  console.log(JSON.stringify({ started: true, pid: child.pid }));
+  process.exit(0);
+}
+
+// ---------------------------------------------------------------- the run itself
+
+const config = buildConfig();
+const started = new Date();
+fs.mkdirSync(dir, { recursive: true });
+for (const old of ["result.json", "qa", "pid", "started"]) fs.rmSync(path.join(dir, old), { recursive: true, force: true });
+
+const status = {
+  site: name,
+  state: "running",
+  phase: "snapshot",
+  runnerPid: process.pid,
+  childPid: null,
+  started: started.toISOString(),
+  updated: started.toISOString(),
+  limits: { maxTurns: config.maxTurns, maxCostUsd: config.maxCostUsd, maxMinutes: config.maxMinutes },
+  turns: 0,
+  steps: 0,
+  cost: 0,
+  last: "Saving a snapshot",
+  summary: "",
+  reason: "",
+  qaPass: null,
+  notes: [],
+};
+let lastWrite = 0;
+const save = (force = true) => {
+  if (!force && Date.now() - lastWrite < 1000) return;
+  lastWrite = Date.now();
+  status.updated = new Date().toISOString();
+  writeJson(statusFile, status);
+};
+save();
+
+const describe = (tool, input) => {
+  const file = typeof input.file_path === "string" ? input.file_path.replace(/\\/g, "/").split("/sites/").pop() : "";
+  if (tool === "Bash") return `Running: ${String(input.command ?? "").slice(0, 80)}`;
+  if (tool === "Read") return `Reading ${file || "a file"}`;
+  if (tool === "Edit" || tool === "Write") return `Writing ${file || "a file"}`;
+  return tool === "Glob" || tool === "Grep" ? "Searching the project" : tool;
+};
+
+/* Runs Claude Code and follows its log. Resolves with how it ended. */
+function runClaude() {
+  return new Promise((resolve) => {
+    const log = fs.createWriteStream(path.join(dir, "log.jsonl"));
+    const err = fs.openSync(path.join(dir, "error.txt"), "w");
+    const env = { ...cleanEnv(), STUDIO_BUILD_SCOPE: siteDir(name) };
+
+    let child;
+    if (stub) {
+      child = spawn(process.execPath, [stub], { cwd: siteDir(name), env, windowsHide: true, stdio: ["pipe", "pipe", err] });
+    } else {
+      // The command line holds only fixed text and checked numbers. The prompt goes in through stdin.
+      const command = [
+        `claude -p --model ${config.model} --permission-mode acceptEdits`,
+        `--settings "${locks}"`,
+        `--max-budget-usd ${config.maxCostUsd}`,
+        "--output-format stream-json --verbose",
+        "--allowedTools",
+        ...TOOLS.map((t) => `"${t}"`),
+      ].join(" ");
+      child = spawn(command, { cwd: siteDir(name), env, shell: true, windowsHide: true, stdio: ["pipe", "pipe", err] });
+    }
+    status.childPid = child.pid ?? null;
+    status.phase = "build";
+    status.last = "Starting Claude Code";
+    save();
+
+    const end = { over: "", result: null };
+    const stop = (why) => {
+      if (end.over) return;
+      end.over = why;
+      killTree(child.pid);
+    };
+    const timer = setTimeout(() => stop(`It ran longer than ${config.maxMinutes} minutes.`), config.maxMinutes * 60000);
+
+    child.on("error", () => {});
+    child.stdin.on("error", () => {});
+    child.stdin.end(prompt(name));
+
+    readline.createInterface({ input: child.stdout }).on("line", (line) => {
+      log.write(line + "\n");
+      let event;
+      try {
+        event = JSON.parse(line);
+      } catch {
+        return;
+      }
+      if (event.type === "assistant" && Array.isArray(event.message?.content)) {
+        for (const part of event.message.content) {
+          if (part.type === "tool_use" && part.name) {
+            status.steps += 1;
+            status.last = describe(part.name, part.input ?? {});
+          }
+        }
+      }
+      // One turn is one answer from the model: the first, then one after each tool result.
+      if (event.type === "user") status.turns += 1;
+      if (event.type === "result") {
+        end.result = event;
+        if (typeof event.total_cost_usd === "number") status.cost = event.total_cost_usd;
+        if (typeof event.num_turns === "number") status.turns = event.num_turns;
+      }
+      if (status.turns + 1 > config.maxTurns && !end.result) stop(`It used more than ${config.maxTurns} turns.`);
+      save(false);
+    });
+
+    child.on("close", () => {
+      clearTimeout(timer);
+      log.end();
+      fs.closeSync(err);
+      resolve(end);
+    });
+  });
+}
+
+let blocksUsed = [];
+let placeholders = [];
+try {
+  const pre = snapshot("pre-build", name);
+  if (pre) status.notes.push(`No pre-build snapshot: ${pre}`);
+
+  const end = await runClaude();
+  const result = end.result;
+  const text = typeof result?.result === "string" ? result.result : "";
+  const overBudget = /budget/i.test(String(result?.subtype ?? "")) || status.cost > config.maxCostUsd;
+
+  if (end.over) {
+    status.state = "failed-budget";
+    status.reason = end.over;
+  } else if (overBudget) {
+    status.state = "failed-budget";
+    status.reason = `It cost more than $${config.maxCostUsd}.`;
+  } else if (result && !result.is_error) {
+    status.state = "done";
+    status.summary = text;
+  } else {
+    status.state = "failed";
+    let errText = "";
+    try {
+      errText = fs.readFileSync(path.join(dir, "error.txt"), "utf8").trim().slice(0, 600);
+    } catch {}
+    status.reason = /not logged in/i.test(text)
+      ? "Claude Code is not logged in on this computer. Open a terminal, run `claude`, type /login, then try again."
+      : text || errText || "The build stopped without finishing.";
+  }
+  save();
+
+  try {
+    ({ blocksUsed, placeholders } = syncPlaceholders(siteDir(name)));
+  } catch (e) {
+    status.notes.push(`Placeholder scan failed: ${e.message}`);
+  }
+
+  const post = snapshot("post-build", name);
+  if (post) status.notes.push(`No post-build snapshot: ${post}`);
+
+  if (status.state === "done") {
+    status.phase = "qa";
+    status.last = "Checking the built site in a browser";
+    const done = status.state;
+    status.state = "running";
+    save();
+    const report = await qaSite(name, { build: true });
+    status.qaPass = report.pass;
+    if (report.error) status.notes.push(`QA: ${report.error}`);
+    status.state = done;
+  }
+} catch (e) {
+  status.state = "failed";
+  status.reason = `The build runner stopped: ${e.message}`;
+} finally {
+  status.phase = "finished";
+  status.last = "";
+  save();
+  writeJson(path.join(dir, "result.json"), {
+    site: name,
+    state: status.state,
+    reason: status.reason,
+    blocksUsed,
+    placeholders,
+    qaPass: status.qaPass,
+    cost: status.cost,
+    duration: Math.round((Date.now() - started.getTime()) / 1000),
+    turns: status.turns,
+    finished: new Date().toISOString(),
+  });
+}
+process.exit(0);

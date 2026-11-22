@@ -1,0 +1,6 @@
+{
+  "model": "sonnet",
+  "maxTurns": 90,
+  "maxCostUsd": 4,
+  "maxMinutes": 15
+}

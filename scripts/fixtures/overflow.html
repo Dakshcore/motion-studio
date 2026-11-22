@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QA fixture: sideways overflow</title>
+  </head>
+  <body>
+    <h1>This page is too wide on purpose</h1>
+    <!-- The QA gate must fail this page: the div below is 2000px wide. -->
+    <div style="width: 2000px; height: 200px; background: #ff5b24"></div>
+    <p style="height: 2000px">Tall enough to scroll.</p>
+  </body>
+</html>
