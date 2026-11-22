@@ -10,7 +10,7 @@ After you reviewed `studio/build-locks.json`, one real `claude` build of the fix
 - The studio was stopped at turn 17. The build carried on (turn 19 forty seconds later) and finished.
 - Result: state `done`, 26 turns, 0.53 US dollars (0.5304606), 249 seconds including the QA gate, QA pass on all four passes.
 - Blocks used: ClipReveal, LineReveal, Magnetic, Parallax, PinScrub, ShaderFill, SmoothScroll.
-- Placeholders: 12 open (5 from the brief, 7 `[CLIENT: ...]` markers in the page). No client facts were invented.
+- Placeholders: 12 open (5 from the brief, 7 entries from `[CLIENT: ...]` markers in the site's source, 6 of them in `app/page.tsx`). No client facts were invented.
 - Snapshots: `81dae65 pre-build` and `0de3dd5 post-build`. No file outside `sites/phase1-check` changed.
 
 Still not seen: the QA screenshots rendered in the form. I stopped the studio mid-build for the detach test, and the form only shows that view in the page that started the build.
