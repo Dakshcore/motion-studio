@@ -224,7 +224,7 @@ export const blocks: Block[] = [
     slug: "shader-fill",
     name: "ShaderFill",
     group: "Shader",
-    summary: "A moving shader background: colour mesh, grainy wave, light rays or a smoke ring.",
+    summary: "A shader background in fifteen looks: colour mesh, grainy or dithered gradient, dot grid, lines, cells, liquid metal, paper, water, fluted glass, halftone and more.",
     useFor: "A hero or section background that must stay light. No 3D engine is loaded.",
     usage: `import { ShaderFill } from "@/motion";
 
@@ -233,7 +233,8 @@ export const blocks: Block[] = [
   <h1 className="relative">Real HTML on top</h1>
 </section>`,
     props: [
-      ["kind", "mesh", "mesh, grain, rays or smoke."],
+      ["kind", "mesh", "From colours alone: mesh, grain, rays, smoke, dither, dots, lines, cells, warp, metal, paper, water. Need an image: fluted, halftone, thermal."],
+      ["image", "none", "A picture for fluted, halftone and thermal (thermal wants a logo or simple shape on a clear background). paper, water and metal filter it when given (metal wants a logo too). Never invent one: a missing picture is a [CLIENT: ...] marker and another kind."],
       ["colors", "ground, main, highlight", "Three hex colours from the brief."],
       ["speed", "1", "Drift speed."],
       ["className", "absolute inset-0", "Size and position."],

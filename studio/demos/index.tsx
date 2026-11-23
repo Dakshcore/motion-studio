@@ -22,6 +22,7 @@ import {
   VideoHero,
   VideoScrub,
 } from "@/motion";
+import type { ShaderFillKind } from "@/motion/ShaderFill";
 import { ShaderHero } from "@/motion/ShaderHero";
 import { ShardScene } from "@/motion/ShardScene";
 import { GlassScene } from "@/motion/GlassScene";
@@ -379,8 +380,11 @@ function MorphShapeDemo() {
   );
 }
 
+const SHADER_KINDS: ShaderFillKind[] = ["mesh", "grain", "rays", "smoke", "dither", "dots", "lines", "cells", "warp", "metal", "paper", "water", "fluted", "halftone", "thermal"];
+
 function ShaderFillDemo() {
-  const [kind, setKind] = useState<"mesh" | "grain" | "rays" | "smoke">("mesh");
+  const [kind, setKind] = useState<ShaderFillKind>("mesh");
+  const [image, setImage] = useState("");
   const [a, setA] = useState("#0f0f0d");
   const [b, setB] = useState("#ff5b24");
   const [c, setC] = useState("#eceae2");
@@ -388,7 +392,7 @@ function ShaderFillDemo() {
   return (
     <>
       <section className="relative flex h-[calc(100svh-var(--bar))] flex-col justify-end overflow-hidden px-5 pb-10 md:px-10">
-        <ShaderFill kind={kind} colors={[a, b, c]} speed={speed} />
+        <ShaderFill kind={kind} colors={[a, b, c]} speed={speed} image={image || undefined} />
         <div className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-ground/85 to-transparent" />
         <h1 className="wide relative max-w-[12ch] text-[clamp(2.6rem,9vw,9rem)] leading-[0.94] uppercase">No 3D engine loaded.</h1>
       </section>
@@ -396,10 +400,13 @@ function ShaderFillDemo() {
       <Controls>
         <Field label="kind">
           <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="bg-ground">
-            {["mesh", "grain", "rays", "smoke"].map((v) => (
+            {SHADER_KINDS.map((v) => (
               <option key={v}>{v}</option>
             ))}
           </select>
+        </Field>
+        <Field label="image">
+          <input value={image} onChange={(e) => setImage(e.target.value)} placeholder="/video/placeholder-poster.jpg" className="w-56 bg-ground" />
         </Field>
         <Field label="ground"><Color value={a} onChange={setA} /></Field>
         <Field label="main"><Color value={b} onChange={setB} /></Field>
