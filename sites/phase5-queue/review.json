@@ -1,0 +1,15 @@
+{
+  "status": "approved",
+  "notes": [],
+  "approvals": [
+    {
+      "ts": "2026-11-22T20:48:15.660Z",
+      "action": "in-review"
+    },
+    {
+      "ts": "2026-11-23T06:15:36.471Z",
+      "action": "approved"
+    }
+  ],
+  "fixJobs": []
+}
