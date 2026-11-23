@@ -65,15 +65,15 @@ export default function Home() {
       </section>
 
       <ShardScene length={2} color="#ece7dd" accent="#ffab2e">
-        <div className="relative flex h-full items-center justify-center px-5 text-center">
+        <div className="relative flex h-full items-center justify-center px-5 text-center motion-reduce:flex-col motion-reduce:gap-6">
           <h2
-            className="display absolute max-w-[18ch] text-[clamp(2.2rem,7vw,6rem)] leading-[0.95] uppercase"
+            className="display absolute max-w-[18ch] text-[clamp(2.2rem,7vw,6rem)] leading-[0.95] uppercase motion-reduce:static motion-reduce:opacity-100!"
             style={{ opacity: "calc(1 - var(--p) * 2)" }}
           >
             Most sites sit still.
           </h2>
           <h2
-            className="display absolute max-w-[18ch] text-[clamp(2.2rem,7vw,6rem)] leading-[0.95] text-accent uppercase"
+            className="display absolute max-w-[18ch] text-[clamp(2.2rem,7vw,6rem)] leading-[0.95] text-accent uppercase motion-reduce:static motion-reduce:opacity-100!"
             style={{ opacity: "calc(var(--p) * 2 - 1)" }}
           >
             Yours will move.
