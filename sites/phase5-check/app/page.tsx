@@ -55,19 +55,19 @@ export default function Home() {
           Book a repair
         </LineReveal>
         <LineReveal className="max-w-[40ch] text-[18px] leading-[1.5] text-muted">
-          Write to the shop with your bike and what it needs. Open Test fixture answer: Monday to Friday, 9 to 5.
+          Write to the shop with your bike and what it needs. Open [CLIENT: opening hours].
         </LineReveal>
         <Magnetic className="inline-block p-6">
           <a href="mailto:" className="inline-block bg-accent px-8 py-5 font-mono text-[14px] text-ground">
             Email the shop
           </a>
         </Magnetic>
-        <p className="label">fixture@example.com</p>
+        <p className="label">[CLIENT: contact email address]</p>
       </section>
 
       <footer className="flex flex-col items-center justify-between gap-2 px-5 py-8 text-center text-[12px] md:flex-row md:px-10">
         <span className="label">Fixture Cycle Works</span>
-        <span className="label">Test fixture answer: Monday to Friday, 9 to 5</span>
+        <span className="label">[CLIENT: opening hours]</span>
       </footer>
     </main>
   );

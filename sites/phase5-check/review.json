@@ -1,5 +1,5 @@
 {
-  "status": "approved",
+  "status": "in-review",
   "notes": [
     {
       "id": "note-mwsvz6y400",
@@ -58,6 +58,10 @@
     {
       "ts": "2026-11-23T06:41:43.248Z",
       "action": "approved"
+    },
+    {
+      "ts": "2026-11-23T06:41:54.737Z",
+      "action": "rollback to pre-fix (was approved)"
     }
   ],
   "fixJobs": [
