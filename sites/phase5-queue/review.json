@@ -1,5 +1,5 @@
 {
-  "status": "fixes-requested",
+  "status": "in-review",
   "notes": [
     {
       "id": "note-mwsvs0v914",
@@ -111,6 +111,10 @@
     {
       "ts": "2026-11-23T06:32:08.212Z",
       "action": "fixes-requested"
+    },
+    {
+      "ts": "2026-11-23T06:32:40.024Z",
+      "action": "in-review"
     }
   ],
   "fixJobs": [
@@ -153,7 +157,7 @@
     {
       "id": "fix-mwsw1rtg74",
       "ts": "2026-11-23T06:32:08.212Z",
-      "state": "running",
+      "state": "done",
       "flagged": [
         "Magnetic"
       ],
