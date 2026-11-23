@@ -26,6 +26,8 @@ Sentence: A studio site that sells motion websites by being one.
 
 ## Content
 - Pages: one page
+- Sections: process, pricing, faq
+- Section notes: No client work or testimonials exist yet, so no work grid and no quote. Prices and timelines are not decided: use [CLIENT: ...] markers for them.
 - Copy: first draft written with the site, owner to edit
 - Photos and video: none supplied. No client work exists to show yet.
 

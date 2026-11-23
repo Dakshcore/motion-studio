@@ -8,6 +8,10 @@ import { ScrollTrigger, useMotion, useReducedMotion, useStill } from "./core";
 type Props = {
   /** HTML laid over the canvas. It can read scroll progress from the CSS variable --p. */
   children?: ReactNode;
+  /** Two lines shown over the object: the first gives way to the second as scroll goes 0 to 1. Under reduced motion both show, stacked. */
+  lines?: [string, string];
+  /** Classes added to both lines (size, case). The second line is accent coloured by default. */
+  linesClassName?: string;
   /** Scroll distance the scene is held for, in screen heights. */
   length?: number;
   /** Body colour of the sculpture. */
@@ -179,6 +183,8 @@ function Shards({ progress, color, accent, assemble, still }: ShardsProps) {
 */
 export function ShardScene({
   children,
+  lines,
+  linesClassName = "",
   length = 2,
   color = "#eceae2",
   accent = "#ff5b24",
@@ -222,7 +228,25 @@ export function ShardScene({
             <Shards progress={progress} color={color} accent={accent} assemble={assemble && !reduced} still={still} />
           </Canvas>
         </div>
-        <div className="relative h-full" data-final>{children}</div>
+        <div className="relative h-full" data-final>
+          {lines ? (
+            <div className="pointer-events-none absolute inset-0 grid place-content-center place-items-center gap-6 px-5 text-center">
+              <h2
+                className={`display max-w-[18ch] text-[clamp(2.2rem,7vw,6rem)] leading-[0.95] [grid-area:1/1] motion-reduce:[grid-area:auto] motion-reduce:opacity-100! ${linesClassName}`}
+                style={{ opacity: "calc(1 - var(--p) * 2)" }}
+              >
+                {lines[0]}
+              </h2>
+              <p
+                className={`display max-w-[18ch] text-[clamp(2.2rem,7vw,6rem)] leading-[0.95] text-accent [grid-area:1/1] motion-reduce:[grid-area:auto] motion-reduce:opacity-100! ${linesClassName}`}
+                style={{ opacity: "calc(var(--p) * 2 - 1)" }}
+              >
+                {lines[1]}
+              </p>
+            </div>
+          ) : null}
+          {children}
+        </div>
       </div>
     </section>
   );

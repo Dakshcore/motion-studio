@@ -14,9 +14,14 @@
   "Tilt": ["the card content: image or text"],
   "ShaderFill": [],
   "ShaderHero": [],
-  "ShardScene": ["the text shown over the object"],
+  "ShardScene": ["the two lines shown over the object: the first gives way to the second"],
   "GlassScene": ["the text shown over the glass"],
   "BlobHero": ["the hero headline"],
   "VideoHero": ["a looping video clip and its poster image", "the hero headline"],
-  "VideoScrub": ["a video clip made for scrubbing and its poster image"]
+  "VideoScrub": ["a video clip made for scrubbing and its poster image"],
+  "WorkGrid": ["one title, client name and one-line result per project, with an image if there is one"],
+  "ProcessSteps": ["the steps of how the client works: a title and one or two sentences each"],
+  "PricingTiers": ["the tier names, prices and what each includes"],
+  "FaqList": ["the questions clients really ask, and the answer to each"],
+  "QuoteBlock": ["the quote, and the name and role of the person who said it"]
 }
