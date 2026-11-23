@@ -1,5 +1,5 @@
 {
-  "status": "approved",
+  "status": "in-review",
   "notes": [],
   "approvals": [
     {
@@ -9,6 +9,10 @@
     {
       "ts": "2026-11-23T06:15:36.471Z",
       "action": "approved"
+    },
+    {
+      "ts": "2026-11-23T06:15:47.008Z",
+      "action": "rollback to pre-build (was approved)"
     }
   ],
   "fixJobs": []

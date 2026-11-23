@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, MeshTransmissionMaterial } from "@react-three/drei";
 import { Bloom, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
-import type { EffectComposer as Composer } from "postprocessing";
 import { easing } from "maath";
 import * as THREE from "three";
 import { ScrollTrigger, useMotion, useReducedMotion, useStill } from "./core";
@@ -48,7 +47,6 @@ function Glass({
   const body = useRef<THREE.Group>(null);
   const bars = useRef<THREE.Group>(null);
   const pointer = useRef({ x: 0, y: 0 });
-  const composer = useRef<Composer>(null);
   const invalidate = useThree((s) => s.invalidate);
   // On a tall, narrow screen the glass is scaled down so it still fits the width.
   const fit = useThree((s) => Math.min(1, (s.size.width / s.size.height) * 1.1));
@@ -71,15 +69,6 @@ function Glass({
   }, [still, invalidate, shape, tint, accent]);
 
   useFrame((state, delta) => {
-    // The grain is drawn from a clock that each effect pass keeps for itself. It starts at
-    // the first frame, which is not the same moment in every visit, so the still picture
-    // holds it at 0. Without this two still frames of the same page differ in their grain.
-    for (const pass of composer.current?.passes ?? []) {
-      const timed = pass as unknown as { timeScale?: number; fullscreenMaterial?: { time?: number } };
-      if (typeof timed.timeScale !== "number") continue;
-      timed.timeScale = still ? 0 : 1;
-      if (still && timed.fullscreenMaterial && typeof timed.fullscreenMaterial.time === "number") timed.fullscreenMaterial.time = 0;
-    }
     const g = body.current;
     if (!g) return;
     const p = progress.current ?? 0;
@@ -138,7 +127,7 @@ function Glass({
         <Lightformer form="rect" intensity={1.5} position={[4, -1, 3]} rotation-y={-Math.PI / 2} scale={[2, 6, 1]} />
       </Environment>
       {!lite && (
-        <EffectComposer ref={composer} multisampling={0}>
+        <EffectComposer multisampling={0}>
           <Bloom mipmapBlur luminanceThreshold={0.7} intensity={0.9} />
           <Noise opacity={0.05} />
           <Vignette eskil={false} offset={0.2} darkness={0.8} />
