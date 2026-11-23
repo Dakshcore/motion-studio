@@ -1,5 +1,5 @@
 {
-  "status": "fixes-requested",
+  "status": "approved",
   "notes": [
     {
       "id": "note-mwsvz6y400",
@@ -8,9 +8,10 @@
       "y": 10.39,
       "text": "Client content for copy-linereveal-opening-hours (opening hours): \"Test fixture answer: Monday to Friday, 9 to 5\". Use this text as written and add nothing to it.",
       "block": "LineReveal",
-      "resolved": false,
+      "resolved": true,
       "source": "content-import",
-      "placeholder": "copy-linereveal-opening-hours"
+      "placeholder": "copy-linereveal-opening-hours",
+      "resolvedAt": "2026-11-23T06:41:40.029Z"
     },
     {
       "id": "note-mwsvz6y401",
@@ -19,9 +20,10 @@
       "y": 96.18,
       "text": "Client content for copy-magnetic-contact-email-address (contact email address): \"fixture@example.com\". Use this text as written and add nothing to it.",
       "block": "Magnetic",
-      "resolved": false,
+      "resolved": true,
       "source": "content-import",
-      "placeholder": "copy-magnetic-contact-email-address"
+      "placeholder": "copy-magnetic-contact-email-address",
+      "resolvedAt": "2026-11-23T06:41:41.100Z"
     },
     {
       "id": "note-mwsvz6y402",
@@ -30,9 +32,10 @@
       "y": 96.18,
       "text": "Client content for copy-magnetic-opening-hours (opening hours): \"Test fixture answer: Monday to Friday, 9 to 5\". Use this text as written and add nothing to it.",
       "block": "Magnetic",
-      "resolved": false,
+      "resolved": true,
       "source": "content-import",
-      "placeholder": "copy-magnetic-opening-hours"
+      "placeholder": "copy-magnetic-opening-hours",
+      "resolvedAt": "2026-11-23T06:41:42.152Z"
     }
   ],
   "approvals": [
@@ -47,13 +50,21 @@
     {
       "ts": "2026-11-23T06:35:34.665Z",
       "action": "fixes-requested"
+    },
+    {
+      "ts": "2026-11-23T06:38:27.444Z",
+      "action": "in-review"
+    },
+    {
+      "ts": "2026-11-23T06:41:43.248Z",
+      "action": "approved"
     }
   ],
   "fixJobs": [
     {
       "id": "fix-mwsw6749ff",
       "ts": "2026-11-23T06:35:34.665Z",
-      "state": "running",
+      "state": "done",
       "flagged": [
         "LineReveal",
         "Magnetic"
