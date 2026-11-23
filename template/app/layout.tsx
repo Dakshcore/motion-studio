@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Archivo, JetBrains_Mono } from "next/font/google";
 import { SmoothScroll } from "@/motion/SmoothScroll";
+import { PreviewComments } from "@/motion/preview-comments";
 import site from "../site.config.json";
 import "./globals.css";
 
@@ -24,6 +25,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </noscript>
         {children}
         <SmoothScroll />
+        {/* The client's comment widget, on a preview deploy only. See npm run preview. */}
+        {site.comments ? <PreviewComments site="__NAME__" /> : null}
       </body>
     </html>
   );

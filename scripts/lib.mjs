@@ -16,6 +16,26 @@ export const validName = (name) => typeof name === "string" && name.length <= 40
 export const siteDir = (name) => path.join(root, "sites", name);
 export const buildDir = (name) => path.join(siteDir(name), ".studio-build");
 
+/**
+ * The pages of a site that have a fixed address: every page file under app/ whose path has no
+ * [dynamic] part. "/" comes first. A (group) folder adds nothing to the address, and a
+ * folder that starts with _ or @ is not a page.
+ */
+export function siteRoutes(dir) {
+  const app = path.join(dir, "app");
+  const routes = new Set();
+  if (!fs.existsSync(app)) return ["/"];
+  for (const entry of fs.readdirSync(app, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !/^page\.(tsx|jsx|ts|js|mdx)$/.test(entry.name)) continue;
+    const parts = path.relative(app, entry.parentPath).split(path.sep).filter(Boolean);
+    if (parts.some((p) => p.includes("[") || p.startsWith("_") || p.startsWith("@"))) continue;
+    const kept = parts.filter((p) => !/^\(.*\)$/.test(p));
+    routes.add("/" + kept.join("/"));
+  }
+  routes.add("/");
+  return [...routes].sort((a, b) => (a === "/" ? -1 : b === "/" ? 1 : a < b ? -1 : 1));
+}
+
 export function readJson(file, fallback = null) {
   try {
     return JSON.parse(fs.readFileSync(file, "utf8"));

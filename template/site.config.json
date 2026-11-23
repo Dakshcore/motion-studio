@@ -1,3 +1,4 @@
 {
-  "indexable": false
+  "indexable": false,
+  "comments": false
 }

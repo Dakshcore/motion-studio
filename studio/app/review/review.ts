@@ -8,10 +8,13 @@ import { validSiteName } from "../new/brief-schema";
   types what comes back.
 */
 
-export type Note = { id: string; pass: string; x: number; y: number; text: string; block: string; resolved: boolean };
+/** "route" is set when the note is about a page other than the home page. */
+export type Note = { id: string; pass: string; x: number; y: number; text: string; block: string; resolved: boolean; route?: string; source?: string };
 export type Placeholder = { id: string; block: string; need: string; status: string; resolvedBy?: string; resolvedAt?: string; source?: { file: string; importedAt: string } };
 export type BlockBox = { block: string; x: number; y: number; w: number; h: number };
 export type QaPass = { id: string; pass: boolean; failures?: string[]; screenshot: string; blocks?: BlockBox[] };
+/** One page other than the home page, with its own four passes. */
+export type QaPage = { route: string; slug: string; pass: boolean; passes: QaPass[] };
 export type Run = { kind?: string; job?: string; state: string; reason?: string; qaPass: boolean | null; cost: number; costReported?: boolean; costEstimated?: number; answers?: number; toolResults?: number; duration: number; turns: number; finished: string };
 export type Change = { file: string; block: string; lines: string; inScope: boolean; why: string };
 
@@ -25,7 +28,7 @@ export type ReviewState = {
     approvals: { ts: string; action: string }[];
     fixJobs: { id: string; ts: string; state: string; flagged?: string[] }[];
   };
-  qa: { pass: boolean; checked?: string; error?: string; stale?: { since: string; reason: string }; passes?: QaPass[] } | null;
+  qa: { pass: boolean; checked?: string; error?: string; stale?: { since: string; reason: string }; passes?: QaPass[]; pages?: QaPage[]; routesSkipped?: string[] } | null;
   problems: { pass: string; kind: string; block: string; text: string }[];
   placeholders: Placeholder[];
   blocksUsed: string[];

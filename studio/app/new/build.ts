@@ -155,12 +155,14 @@ export function readBuild(name: string): BuildStatus {
 }
 
 /** A QA screenshot of a site, or null. Only names the gate itself writes are accepted. */
-export function readShot(name: string, file: string, set = "qa"): Buffer | null {
+export function readShot(name: string, file: string, set = "qa", page = ""): Buffer | null {
   if (!validSiteName(name) || !/^[a-z0-9-]{1,80}\.png$/.test(file)) return null;
+  // A page other than the home page keeps its pictures in qa/pages/<slug>/.
+  if (page && (set !== "qa" || !/^[A-Za-z0-9-]{1,80}$/.test(page))) return null;
   // "qa" is the last QA run, "scope" the before and after pictures of the last fix.
   const folder = set === "scope" ? "scope-visual" : "qa";
   try {
-    return fs.readFileSync(path.join(buildDir(name), folder, file));
+    return fs.readFileSync(path.join(buildDir(name), folder, ...(page ? ["pages", page] : []), file));
   } catch {
     return null;
   }

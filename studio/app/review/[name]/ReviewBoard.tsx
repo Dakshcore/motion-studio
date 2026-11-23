@@ -169,11 +169,32 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
                     <img src={shot(p.screenshot)} alt={`${PASS_NAMES[p.id] ?? p.id} screenshot`} className="w-full" loading="lazy" />
                   </span>
                   <span className="mt-2 block font-mono text-[11px] text-muted">
-                    {review.notes.filter((n) => n.pass === p.id && !n.resolved).length} open note(s)
+                    {review.notes.filter((n) => n.pass === p.id && !n.route && !n.resolved).length} open note(s)
                   </span>
                 </button>
               ))}
             </div>
+
+            {state.qa?.pages?.length ? (
+              <div className="mt-8" data-other-pages>
+                <p className="mb-3 text-[15px] text-muted">Other pages. Each had the same four passes. Open a picture to see the whole page. Notes are pinned on the home page only.</p>
+                <ul>
+                  {state.qa.pages.map((g) => (
+                    <li key={g.route} className="flex flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-line py-3">
+                      <span className="font-mono text-[13px]">{g.route}</span>
+                      <Tag ok={g.pass}>{g.pass ? "pass" : "fail"}</Tag>
+                      {g.passes.map((p) => (
+                        <a key={p.id} href={`/new/shot?name=${name}&page=${g.slug}&file=${p.id}.png&v=${stamp}`} target="_blank" rel="noreferrer" className="font-mono text-[12px] text-muted underline hover:text-ink">
+                          {PASS_NAMES[p.id] ?? p.id}
+                          {p.pass ? "" : " (fail)"}
+                        </a>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+                {state.qa.routesSkipped?.length ? <p className="mt-3 text-[15px] text-accent">Not checked: {state.qa.routesSkipped.join(", ")}</p> : null}
+              </div>
+            ) : null}
 
             {current ? (
               <div className="mt-8">
@@ -186,7 +207,7 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
                     <img src={shot(current.screenshot)} alt={`${PASS_NAMES[current.id] ?? current.id} full page`} className="block w-full border border-line" />
                   </div>
                   {review.notes
-                    .filter((n) => n.pass === current.id)
+                    .filter((n) => n.pass === current.id && !n.route)
                     .map((n, i) => (
                       <span
                         key={n.id}
@@ -253,7 +274,9 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
                 <span className={`text-[16px] leading-[1.45] ${n.resolved ? "text-muted line-through" : ""}`}>
                   {n.text}
                   <span className="mt-1 block font-mono text-[12px] text-muted no-underline">
+                    {n.route ? `page ${n.route} / ` : ""}
                     {PASS_NAMES[n.pass] ?? n.pass} at {n.x}%, {n.y}% / block: {n.block || "none"}
+                    {n.source === "preview-comment" ? " / from the client's preview comments" : ""}
                   </span>
                 </span>
                 {n.resolved ? (

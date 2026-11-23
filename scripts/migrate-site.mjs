@@ -11,6 +11,8 @@
 //   app/layout.tsx     one import and one `robots:` line that read the config
 //   placeholders.json  every [CLIENT: ...] marker in brief.md and in the source
 //   review.json        status "draft"
+//   the comment widget "comments": false in site.config.json, motion/preview-comments.tsx,
+//                      and the two lines in app/layout.tsx that render it while it is on
 // A git snapshot is committed before and after. It never changes app/page.tsx, any other
 // page, the CSS or the brief. The blocks change only with --sync-blocks, which does what
 // `npm run sync-blocks` does and takes its own pair of snapshots (pre-sync, post-sync), so
@@ -90,6 +92,34 @@ if (!layout) {
         },
       );
     }
+  }
+}
+
+// 3b. The comment widget for preview deploys (npm run preview). Off until asked for.
+if (typeof readJson(configFile)?.comments !== "boolean") {
+  add('add "comments": false to site.config.json', () => writeJson(configFile, { ...(readJson(configFile) ?? { indexable: false }), comments: false }));
+}
+const widgetFile = path.join(dir, "motion", "preview-comments.tsx");
+if (!fs.existsSync(widgetFile) && fs.existsSync(path.join(dir, "motion"))) {
+  add("add motion/preview-comments.tsx (copied from the studio)", () => fs.copyFileSync(path.join(root, "studio", "motion", "preview-comments.tsx"), widgetFile));
+}
+if (layout && !layout.includes("site.comments")) {
+  const WIDGET_IMPORT = 'import { PreviewComments } from "@/motion/preview-comments";';
+  const smooth = layout.split("\n").filter((l) => /^\s*<SmoothScroll\s*\/>\s*$/.test(l));
+  if (smooth.length !== 1 || !/^import\s/m.test(layout)) {
+    warnings.push("app/layout.tsx has no single <SmoothScroll /> line, so the comment widget was not wired in. Add it by hand (see template/app/layout.tsx).");
+  } else {
+    add("change app/layout.tsx: render the comment widget while site.config.json has comments: true", () => {
+      // Read again: the robots step above may have changed the file.
+      const next = fs.readFileSync(layoutFile, "utf8").split("\n");
+      const at = next.findIndex((l) => /^\s*<SmoothScroll\s*\/>\s*$/.test(l));
+      const pad = next[at].match(/^\s*/)[0];
+      next.splice(at + 1, 0, `${pad}{/* The client's comment widget, on a preview deploy only. See npm run preview. */}`, `${pad}{site.comments ? <PreviewComments site="${name}" /> : null}`);
+      const firstImport = next.findIndex((l) => /^import\s/.test(l));
+      const configImport = next.findIndex((l) => l.includes("site.config.json"));
+      if (!next.includes(WIDGET_IMPORT)) next.splice(configImport !== -1 ? configImport : firstImport + 1, 0, WIDGET_IMPORT);
+      fs.writeFileSync(layoutFile, next.join("\n"));
+    });
   }
 }
 

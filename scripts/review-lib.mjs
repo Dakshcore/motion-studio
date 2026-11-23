@@ -79,6 +79,13 @@ export function qaProblems(report) {
     const list = Array.isArray(p.problems) ? p.problems : (p.failures ?? []).map((text) => ({ kind: "fault", block: "page", text }));
     for (const item of list) out.push({ pass: p.id, kind: item.kind, block: item.block || "page", text: item.text });
   }
+  // The other pages of a site with more than one. The pass carries the page's address.
+  for (const page of Array.isArray(report.pages) ? report.pages : []) {
+    for (const p of page.passes ?? []) {
+      for (const item of p.problems ?? []) out.push({ pass: `${p.id} ${page.route}`, route: page.route, kind: item.kind, block: item.block || "page", text: item.text });
+    }
+  }
+  if (report.routesSkipped?.length) out.push({ pass: "all", kind: "not-checked", block: "page", text: `These pages were not checked (over qa.maxRoutes): ${report.routesSkipped.join(", ")}` });
   return out;
 }
 

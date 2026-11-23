@@ -1,7 +1,12 @@
 // The QA gate: loads a page in four ways and fails on the faults a person would see first.
 //   npm run qa -- <name>              build the site, serve it on a free port, check it
 //   npm run qa -- <name> --no-build   check the build that is already there
-//   node scripts/qa-check.mjs --url <url> --out <folder>   check any address
+//   node scripts/qa-check.mjs --url <url> --out <folder> [--routes /a,/b]   check any address
+//
+// A site with more than one page: every page with a fixed address (app/**/page.tsx, no
+// [dynamic] part) gets the same four passes. The home page's results are "passes" in the
+// report, as before. The other pages are under "pages", with their screenshots in
+// qa/pages/<slug>/. "qa.maxRoutes" in studio/build-config.json limits how many are checked.
 //
 // Four passes: desktop 1440x900 and iPhone 13, each with motion on and with reduced motion.
 // Each pass scrolls the whole page in steps. Page time is paused and stepped by the gate, so
@@ -21,7 +26,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { buildDir, cleanEnv, killTree, lockPrint, readJson, root, siteDir, validName, writeJson } from "./lib.mjs";
+import { buildDir, cleanEnv, killTree, lockPrint, readJson, root, siteDir, siteRoutes, validName, writeJson } from "./lib.mjs";
 
 const MAX_OVERFLOW = 2;
 // Page time given to one-shot animations to finish before the screenshot.
@@ -36,7 +41,7 @@ const SETTLE_STEP = 500;
 function qaConfig() {
   const file = (readJson(path.join(root, "studio", "build-config.json"), {}) ?? {}).qa ?? {};
   const num = (v, fallback) => (Number.isFinite(v) && v > 0 ? v : fallback);
-  return { maxPassSeconds: num(file.maxPassSeconds, 300), parallel: Math.min(4, Math.round(num(file.parallel, 4))) };
+  return { maxPassSeconds: num(file.maxPassSeconds, 300), parallel: Math.min(4, Math.round(num(file.parallel, 4))), maxRoutes: Math.round(num(file.maxRoutes, 8)) };
 }
 
 /** The "look" key of studio/build-config.json: which passes are cut into tiles, and how many. */
@@ -249,24 +254,25 @@ async function writeLook(browser, results, out, look) {
   try {
     fs.mkdirSync(dir, { recursive: true });
     const page = await browser.newPage();
-    for (const id of look.passes) {
-      const r = results.find((p) => p?.id === id);
-      const file = r && path.join(out, r.screenshot);
-      if (!r || !fs.existsSync(file)) continue;
+    for (const r of look.passes.flatMap((id) => results.filter((p) => p?.id === id))) {
+      const id = r.id;
+      const file = path.join(out, r.screenshot);
+      if (!fs.existsSync(file)) continue;
       const phone = id.startsWith("iphone");
       const ratio = phone ? 3 : 1;
       // Desktop: 1440 x 1800 as it is. Phone: one and a half screens, at two thirds size.
       const src = "data:image/png;base64," + fs.readFileSync(file).toString("base64");
       const cut = await page.evaluate(cutTiles, { src, slice: phone ? 1266 * ratio : 1800, scale: phone ? 2 / 3 : 1, max: look.maxTiles });
       const tiles = cut.tiles.map((t, n) => {
-        const name = id + "-" + String(n + 1).padStart(2, "0") + ".png";
+        const name = (r.slug ? r.slug + "--" : "") + id + "-" + String(n + 1).padStart(2, "0") + ".png";
         fs.writeFileSync(path.join(dir, name), Buffer.from(t.data.split(",")[1], "base64"));
         const from = Math.round(t.from / ratio);
         const to = Math.round(t.to / ratio);
         const blocks = [...new Set((r.blocks ?? []).filter((b) => b.px && b.px.y < to && b.px.y + b.px.h > from).map((b) => b.block))];
         return { file: name, from, to, blocks };
       });
-      index.passes.push({ id, tiles, skipped: cut.skipped });
+      if (r.route) (index.pages ??= []).push({ id, route: r.route, tiles, skipped: cut.skipped });
+      else index.passes.push({ id, tiles, skipped: cut.skipped });
     }
     await page.close();
   } catch (e) {
@@ -429,7 +435,7 @@ async function runPass(browser, pass, url, out, { maxPassSeconds = 0, legacy = f
     stageName = next;
     stageBegan = Date.now();
   };
-  const result = { id: pass.id, pass: true, pageErrors: [], overflowPx: 0, hidden: [], wide: [], blocks: [], consoleErrors: [], failedRequests: [], screenshot: `${pass.id}.png` };
+  const result = { id: pass.id, pass: true, pageErrors: [], overflowPx: 0, hidden: [], wide: [], blocks: [], consoleErrors: [], failedRequests: [], screenshot: pass.shot ?? `${pass.id}.png`, ...(pass.route ? { route: pass.route, slug: pass.slug } : {}) };
   page.on("pageerror", (e) => result.pageErrors.push(String(e.message || e).slice(0, 500)));
   page.on("console", (m) => m.type() === "error" && result.consoleErrors.push(m.text().slice(0, 500)));
   page.on("requestfailed", (r) => result.failedRequests.push(`${r.url().slice(0, 200)} (${r.failure()?.errorText ?? "failed"})`));
@@ -441,7 +447,7 @@ async function runPass(browser, pass, url, out, { maxPassSeconds = 0, legacy = f
   const limit = maxPassSeconds > 0 ? setTimeout(() => ((over = true), context.close().catch(() => {})), maxPassSeconds * 1000) : null;
   const changes = () => page.evaluate(() => window.__qaChanges ?? 0);
   try {
-    await page.goto(url, { waitUntil: "load", timeout: 60000 });
+    await page.goto(pass.url ?? url, { waitUntil: "load", timeout: 60000 });
     await idle();
     await page.evaluate(assetsReady);
     await quiet();
@@ -584,7 +590,7 @@ async function runPass(browser, pass, url, out, { maxPassSeconds = 0, legacy = f
 }
 
 /** Checks one address. Writes screenshots and report.json into `out`. */
-export async function runGate({ url, out, site = "" }) {
+export async function runGate({ url, out, site = "", routes = ["/"] }) {
   const { chromium, devices } = await import("playwright");
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
@@ -595,11 +601,22 @@ export async function runGate({ url, out, site = "" }) {
   // capture. The capture itself runs at ratio 1, and a page whose ratio changes under a
   // paused clock clears its canvases and cannot redraw them.
   const phone = { ...iphone, deviceScaleFactor: 1 };
-  const passes = [
+  const home = [
     { id: "desktop-motion", context: { ...desktop, reducedMotion: "no-preference" } },
     { id: "desktop-reduce", reduce: true, context: { ...desktop, reducedMotion: "reduce" } },
     { id: "iphone13-motion", scale: 3, context: { ...phone, reducedMotion: "no-preference" } },
     { id: "iphone13-reduce", reduce: true, scale: 3, context: { ...phone, reducedMotion: "reduce" } },
+  ];
+  // The same four passes for every other page. Their pictures go in pages/<slug>/.
+  const base = url.replace(/\/+$/, "");
+  const others = [...new Set(routes)].filter((r) => typeof r === "string" && r.startsWith("/") && r !== "/");
+  const passes = [
+    ...home,
+    ...others.flatMap((route) => {
+      const slug = route.replace(/^\/+|\/+$/g, "").replace(/[^A-Za-z0-9]+/g, "-") || "page";
+      fs.mkdirSync(path.join(out, "pages", slug), { recursive: true });
+      return home.map((p) => ({ ...p, route, slug, url: base + route, shot: `pages/${slug}/${p.id}.png` }));
+    }),
   ];
 
   // The passes run side by side, qa.parallel at a time. Each has its own context and its
@@ -625,7 +642,21 @@ export async function runGate({ url, out, site = "" }) {
   } finally {
     await browser.close();
   }
-  const report = { site, url, checked: new Date().toISOString(), lock: site ? lockPrint(site) : "", pass: results.every((r) => r.pass), seconds: Math.round((Date.now() - began) / 100) / 10, passes: results, look };
+  const pages = others.map((route) => {
+    const mine = results.filter((r) => r.route === route);
+    return { route, slug: mine[0]?.slug ?? "", pass: mine.every((r) => r.pass), passes: mine };
+  });
+  const report = {
+    site,
+    url,
+    checked: new Date().toISOString(),
+    lock: site ? lockPrint(site) : "",
+    pass: results.every((r) => r.pass),
+    seconds: Math.round((Date.now() - began) / 100) / 10,
+    passes: results.filter((r) => !r.route),
+    ...(pages.length ? { pages } : {}),
+    look,
+  };
   writeJson(path.join(out, "report.json"), report);
   return report;
 }
@@ -681,7 +712,15 @@ export async function qaSite(name, { build = true } = {}) {
   const url = `http://127.0.0.1:${port}/`;
   try {
     if (!(await waitFor(url, 60000))) return failed("The production server did not start.");
-    return await runGate({ url, out, site: name });
+    const routes = siteRoutes(dir);
+    const limit = qaConfig().maxRoutes;
+    const report = await runGate({ url, out, site: name, routes: routes.slice(0, limit) });
+    if (routes.length > limit) {
+      // Said in the report, so nobody takes a pass for a check of every page.
+      report.routesSkipped = routes.slice(limit);
+      writeJson(path.join(out, "report.json"), report);
+    }
+    return report;
   } catch (e) {
     return failed(`The check could not run: ${String(e.message || e).slice(0, 400)}`);
   } finally {
@@ -693,11 +732,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const args = process.argv.slice(2);
   const value = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
   const url = value("--url");
-  const name = args.find((a, i) => !a.startsWith("--") && !["--url", "--out"].includes(args[i - 1]));
+  const name = args.find((a, i) => !a.startsWith("--") && !["--url", "--out", "--routes"].includes(args[i - 1]));
 
   let report;
   if (url) {
-    report = await runGate({ url, out: path.resolve(value("--out") ?? path.join(root, "qa-out")) });
+    report = await runGate({ url, out: path.resolve(value("--out") ?? path.join(root, "qa-out")), routes: ["/", ...(value("--routes") ?? "").split(",").filter(Boolean)] });
   } else if (validName(name) && fs.existsSync(siteDir(name))) {
     report = await qaSite(name, { build: !args.includes("--no-build") });
   } else {
@@ -706,12 +745,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   }
 
   if (report.error) console.log(`FAIL  ${report.error}`);
-  for (const p of report.passes) {
-    console.log(`${p.pass ? "pass" : "FAIL"}  ${p.id}  ${p.seconds ?? "?"}s (${Object.entries(p.stages ?? {}).map(([k, v]) => `${k} ${v}`).join(", ")}), overflow ${p.overflowPx}px, ${p.consoleErrors.length} console errors, ${p.failedRequests.length} failed requests`);
+  for (const p of [...report.passes, ...(report.pages ?? []).flatMap((g) => g.passes)]) {
+    console.log(`${p.pass ? "pass" : "FAIL"}  ${p.route ? p.route + "  " : ""}${p.id}  ${p.seconds ?? "?"}s (${Object.entries(p.stages ?? {}).map(([k, v]) => `${k} ${v}`).join(", ")}), overflow ${p.overflowPx}px, ${p.consoleErrors.length} console errors, ${p.failedRequests.length} failed requests`);
     for (const f of p.failures) console.log(`      ${f}`);
     for (const d of p.design ?? []) console.log(`      note (${d.block}): ${d.text}`);
   }
-  const tiles = (report.look?.passes ?? []).reduce((n, p) => n + p.tiles.length, 0);
+  if (report.routesSkipped?.length) console.log(`NOT CHECKED (over qa.maxRoutes): ${report.routesSkipped.join(", ")}`);
+  const tiles = [...(report.look?.passes ?? []), ...(report.look?.pages ?? [])].reduce((n, p) => n + p.tiles.length, 0);
   if (tiles) console.log(`${tiles} look tiles in qa/look`);
   if (report.seconds) console.log(`whole run ${report.seconds}s`);
   console.log(report.pass ? "\nQA gate: pass" : "\nQA gate: FAIL");

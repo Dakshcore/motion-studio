@@ -44,6 +44,8 @@ if (!config || typeof config.indexable !== "boolean") {
   reasons.push("app/layout.tsx or app/robots.ts no longer reads site.config.json, so the search engine switch would do nothing.");
 }
 
+if (config?.comments === true) reasons.push(`The comment widget is on. Turn it off, then run QA again: npm run preview -- ${name} --off`);
+
 // 2. QA.
 const report = readJson(path.join(buildDir(name), "qa", "report.json"));
 if (!report) {

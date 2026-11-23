@@ -46,6 +46,21 @@ function readQueue(): Job[] {
     return [];
   }
 }
+type Cost = { name: string; runs: { count: number }; aiTotal: number; extrasTotal: number; charged: number | null; currency: string | null; chargedUsd: number | null; margin: number | null; marginPct: number | null };
+
+/* What each site cost against what it is charged, read through scripts/costs.mjs. */
+function readCosts(): Cost[] {
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL) return [];
+  const root = path.join(process.cwd(), "..");
+  const run = spawnSync(process.execPath, [path.join(root, "scripts", "costs.mjs"), "--json"], { cwd: root, encoding: "utf8", windowsHide: true });
+  try {
+    const sites = JSON.parse((run.stdout || "").trim().split("\n").pop() || "").sites;
+    return Array.isArray(sites) ? sites : [];
+  } catch {
+    return [];
+  }
+}
+const usd = (n: number, d: number) => `$${n.toFixed(d)}`;
 const clock = (iso: string | null) => (iso ? iso.slice(0, 16).replace("T", " ") : "");
 
 const steps: Array<[string, string]> = [
@@ -58,6 +73,7 @@ const steps: Array<[string, string]> = [
 export default function Home() {
   const sites = readSites();
   const jobs = readQueue();
+  const costs = readCosts();
   const waiting = jobs.filter((j) => j.state === "queued" || j.state === "running");
   const recent = jobs.filter((j) => j.state !== "queued" && j.state !== "running").slice(-5).reverse();
 
@@ -200,6 +216,37 @@ export default function Home() {
             </li>
           ))}
         </ol>
+      </section>
+
+      <section className="grid gap-x-10 border-t border-line py-14 md:grid-cols-12" data-costs>
+        <h2 className="label md:col-span-3">Costs</h2>
+        <div className="mt-6 md:col-span-9 md:mt-0">
+          {costs.length === 0 ? (
+            <p className="text-[17px] leading-[1.45] text-muted">No sites yet.</p>
+          ) : (
+            <ul>
+              {costs.map((c) => (
+                <li key={c.name} className="grid items-baseline gap-x-6 gap-y-1 border-b border-line py-3 font-mono text-[13px] md:grid-cols-[16rem_5rem_1fr_1fr_1fr_1.4fr]">
+                  <span className="wide font-sans text-[1.3rem] leading-tight">{c.name}</span>
+                  <span className="text-muted">
+                    {c.runs.count} {c.runs.count === 1 ? "run" : "runs"}
+                  </span>
+                  <span className="text-muted">AI {usd(c.aiTotal, 4)}</span>
+                  <span className="text-muted">extras {usd(c.extrasTotal, 2)}</span>
+                  <span className="text-muted">
+                    charged {c.charged === null || c.chargedUsd === null ? "not set" : c.currency === "USD" ? usd(c.chargedUsd, 2) : `${c.charged.toFixed(2)} ${c.currency}`}
+                  </span>
+                  <span className="text-muted">
+                    margin {c.margin === null ? "not set" : `${usd(c.margin, 2)}${c.marginPct === null ? "" : ` (${c.marginPct.toFixed(1)}%)`}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-4 font-mono text-[12px] text-muted">
+            AI cost is the reported cost of each run, or the estimate for a run that reported none. Set a charge with: node scripts/costs.mjs name --charge 500
+          </p>
+        </div>
       </section>
     </main>
   );
