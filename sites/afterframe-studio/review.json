@@ -1,11 +1,34 @@
 {
-  "status": "in-review",
+  "status": "fixes-requested",
   "notes": [],
   "approvals": [
     {
       "ts": "2026-11-23T07:46:39.434Z",
       "action": "in-review"
+    },
+    {
+      "ts": "2026-11-23T08:08:25.994Z",
+      "action": "fixes-requested"
     }
   ],
-  "fixJobs": []
+  "fixJobs": [
+    {
+      "id": "fix-mwszhlze0b",
+      "ts": "2026-11-23T08:08:25.994Z",
+      "state": "running",
+      "flagged": [
+        "brief",
+        "Magnetic",
+        "page",
+        "ClipReveal",
+        "HorizontalTrack",
+        "LineReveal",
+        "ShaderFill",
+        "ShardScene",
+        "SmoothScroll"
+      ],
+      "look": true,
+      "queueId": "job-mwszhm6zai"
+    }
+  ]
 }
