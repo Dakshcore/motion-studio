@@ -1,5 +1,5 @@
 {
-  "status": "fixes-requested",
+  "status": "in-review",
   "notes": [],
   "approvals": [
     {
@@ -21,6 +21,10 @@
     {
       "ts": "2026-11-23T08:22:30.527Z",
       "action": "fixes-requested"
+    },
+    {
+      "ts": "2026-11-23T08:25:53.372Z",
+      "action": "in-review"
     }
   ],
   "fixJobs": [
@@ -45,7 +49,7 @@
     {
       "id": "fix-mwszzpmn6t",
       "ts": "2026-11-23T08:22:30.527Z",
-      "state": "running",
+      "state": "done",
       "flagged": [
         "brief",
         "page",
