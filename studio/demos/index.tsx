@@ -14,6 +14,11 @@ import {
   ScrambleText,
   ShaderFill,
   Tilt,
+  WorkGrid,
+  ProcessSteps,
+  PricingTiers,
+  FaqList,
+  QuoteBlock,
   VideoHero,
   VideoScrub,
 } from "@/motion";
@@ -268,21 +273,8 @@ function ShardSceneDemo() {
   const [assemble, setAssemble] = useState(false);
   return (
     <>
-      <ShardScene length={2} color={color} accent={accent} assemble={assemble}>
-        <div className="flex h-full flex-col justify-between px-5 pt-[calc(var(--bar)+1.5rem)] pb-10 md:px-10">
-          <p className="label">Scroll to break it. Move the pointer to look around.</p>
-          <div className="flex items-end justify-between">
-            <h2 className="wide text-[clamp(2.5rem,8vw,8rem)] leading-none" style={{ opacity: "calc(1 - var(--p) * 2.5)" }}>
-              Whole
-            </h2>
-            <h2
-              className="wide text-[clamp(2.5rem,8vw,8rem)] leading-none text-accent"
-              style={{ opacity: "calc(var(--p) * 2.5 - 1.5)" }}
-            >
-              Apart
-            </h2>
-          </div>
-        </div>
+      <ShardScene length={2} color={color} accent={accent} assemble={assemble} lines={["Whole", "Apart"]} linesClassName="uppercase">
+        <p className="label absolute top-[calc(var(--bar)+1.5rem)] left-5 md:left-10">Scroll to break it. Move the pointer to look around.</p>
       </ShardScene>
       <Pad>Released</Pad>
       <Controls>
@@ -512,6 +504,68 @@ function VideoScrubDemo() {
   );
 }
 
+const sample = (n: string) => `Sample ${n}`;
+
+function WorkGridDemo() {
+  return (
+    <WorkGrid
+      label="Work"
+      heading="Sample projects"
+      items={[
+        { title: sample("project one"), client: "Sample client", summary: "Sample one-line result.", href: "#" },
+        { title: sample("project two"), client: "Sample client", summary: "Sample one-line result, no image." },
+        { title: sample("project three"), summary: "Sample one-line result, no client." },
+        { title: sample("project four"), client: "Sample client", summary: "Sample one-line result.", href: "#" },
+      ]}
+    />
+  );
+}
+
+function ProcessStepsDemo() {
+  return (
+    <ProcessSteps
+      label="Process"
+      heading="Sample process"
+      steps={[1, 2, 3, 4].map((n) => ({ title: sample(`step ${n}`), text: "Sample text for this step. It says what happens and what the client gets." }))}
+    />
+  );
+}
+
+function PricingTiersDemo() {
+  return (
+    <PricingTiers
+      label="Pricing"
+      heading="Sample tiers"
+      tiers={[
+        { name: "Sample tier one", price: "$000", note: "Sample note", includes: ["Sample item one", "Sample item two"], cta: { label: "Sample action", href: "#" } },
+        { name: "Sample tier two", price: "$000", note: "Sample note", includes: ["Sample item one", "Sample item two", "Sample item three"], cta: { label: "Sample action", href: "#" }, featured: true },
+        { name: "Sample tier three", price: "$000", includes: ["Sample item one", "Sample item two"] },
+      ]}
+    />
+  );
+}
+
+function FaqListDemo() {
+  return (
+    <FaqList
+      label="FAQ"
+      heading="Sample questions"
+      items={[1, 2, 3, 4].map((n) => ({ q: sample(`question ${n}?`), a: "Sample answer. It stays in the page when closed, so a crawler can read it." }))}
+    />
+  );
+}
+
+function QuoteBlockDemo() {
+  return (
+    <QuoteBlock
+      label="Testimonial"
+      quote="Sample quote. It is long enough to wrap over a few lines, so you can watch it rise line by line as it enters the screen."
+      name="Sample person"
+      role="Sample role, Sample company"
+    />
+  );
+}
+
 export const demos: Record<string, ComponentType> = {
   "video-hero": VideoHeroDemo,
   "video-scrub": VideoScrubDemo,
@@ -532,6 +586,11 @@ export const demos: Record<string, ComponentType> = {
   "shader-fill": ShaderFillDemo,
   "glass-scene": GlassSceneDemo,
   "blob-hero": BlobHeroDemo,
+  "work-grid": WorkGridDemo,
+  "process-steps": ProcessStepsDemo,
+  "pricing-tiers": PricingTiersDemo,
+  "faq-list": FaqListDemo,
+  "quote-block": QuoteBlockDemo,
 };
 
 export function Demo({ slug }: { slug: string }) {

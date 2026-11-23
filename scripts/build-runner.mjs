@@ -18,11 +18,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { alive, buildConfig, buildDir, cleanEnv, dirtyOutside, head, killTree, readJson, root, siteDir, snapshot, validName, writeJson, tokenCounter } from "./lib.mjs";
 import { activeJob, enqueue, ensureWorker, markFinished, markRunning, myTurn } from "./queue.mjs";
 import { syncPlaceholders } from "./placeholders.mjs";
-import { qaSite } from "./qa-check.mjs";
+import { lookConfig, qaSite } from "./qa-check.mjs";
 import { visualCheck } from "./visual-diff.mjs";
 import { appendHistory, readOnly, readReview, scopeReport, setJobState, setStatus } from "./review-lib.mjs";
 
@@ -70,6 +70,26 @@ End with a short plain summary: for each flagged item, what you changed or why y
 
 ${brief}`;
 
+const lookPrompt = (site, brief) => `This is a look pass on a client site that is already built. You are in the site's folder, sites/${site}, inside the motion-studio workspace. Read ../../AGENTS.md ("Rules for blocks") and brief.md first.
+
+The site was built without anyone seeing it. The fix brief below lists pictures of the finished page. This pass is the first look.
+
+Rules for this pass:
+- Open every picture listed under "Look at the page" with the Read tool before changing anything. Compare what you see with brief.md.
+- Fix what plainly looks wrong: text that is cut off, overlapping or unreadable over what is behind it, a card or section that is mostly empty, weak or confusing order of importance, type too small on the phone, uneven spacing, a section that looks unfinished.
+- Fix every item under "Failing QA items" too.
+- Keep the design the brief asked for: same colours, same type, same signature moment. Improve the page, do not redesign it. If something looks fine, leave it.
+- You may add one of the section blocks from ./motion (see ./motion/slots.json) when the page is thin and brief.md supports the content. Never invent client facts: a missing fact stays a [CLIENT: ...] marker.
+- Keep the block rules: the final state is server-rendered, nothing animates under reduced motion, and only transform, opacity and clip-path are animated.
+- A placeholder may be filled only with real content that is written in brief.md or in a review note below.
+- Do not change site.config.json, placeholders.json, review.json, app/robots.ts or the robots line in app/layout.tsx. Do not touch .studio-build. Do not deploy, commit, or install packages.
+- The only commands you may run are exactly "npm run build" and "npm run lint", in this folder, with no cd. Run both and fix problems until both pass.
+- You will not see the result of your changes. Say so, and keep each change small enough to be safe unseen.
+
+End with a short plain summary: what you saw in the pictures, what you changed and why, and what you left for the owner to judge.
+
+${brief}`;
+
 const fail = (message) => {
   console.log(JSON.stringify({ started: false, error: message }));
   process.exit(1);
@@ -86,6 +106,7 @@ if (!queueId && before?.state === "running" && alive(before.runnerPid)) fail("A 
 if (!queueId && activeJob(name)) fail("A job for this site is already queued or running.");
 
 const fixBriefFile = path.join(dir, "fix-brief.md");
+const isLook = Boolean(fixJob) && readReview(name).fixJobs?.find((j) => j.id === fixJob)?.look === true;
 if (fixJob) {
   if (readOnly(name)) fail("This site was made before the review system. It cannot take a fix pass.");
   if (!readReview(name).fixJobs.some((j) => j.id === fixJob)) fail("There is no fix job with that id.");
@@ -229,7 +250,7 @@ function runClaude() {
 
     child.on("error", () => {});
     child.stdin.on("error", () => {});
-    child.stdin.end(fixJob ? fixPrompt(name, fs.readFileSync(fixBriefFile, "utf8")) : prompt(name));
+    child.stdin.end(fixJob ? (isLook ? lookPrompt : fixPrompt)(name, fs.readFileSync(fixBriefFile, "utf8")) : prompt(name));
 
     // Tokens, model answers and the cost estimate, from the events of the log.
     const counter = tokenCounter(config.model);
@@ -296,6 +317,7 @@ let preCommit = "";
 let outside = [];
 let visual = null;
 let postCommit = "";
+let hasTiles = false;
 try {
   // One job at a time, across every site. The worker starts this file only on its turn.
   if (!byWorker) {
@@ -364,6 +386,7 @@ try {
     save();
     const report = await qaSite(name, { build: true });
     status.qaPass = report.pass;
+    hasTiles = (report.look?.passes ?? []).some((p) => p.tiles.length > 0);
     if (report.error) status.notes.push(`QA: ${report.error}`);
     if (fixJob) {
       status.last = "Comparing the screenshots from before and after the fix";
@@ -403,6 +426,7 @@ try {
     duration: Math.round((Date.now() - started.getTime()) / 1000),
     turns: status.turns,
     finished: new Date().toISOString(),
+    ...(isLook ? { look: true } : {}),
   };
   writeJson(path.join(dir, "result.json"), result);
   try {
@@ -416,6 +440,17 @@ try {
     }
   } catch (e) {
     status.notes.push(`Review record: ${e.message}`);
+    save();
+  }
+  // The first look: a build that ended well gets one look pass, queued as a fix job. A fix
+  // never queues another, so this cannot loop. Turn it off with "look": { "auto": false }.
+  if (kind === "build" && status.state === "done" && hasTiles && lookConfig().auto && !readOnly(name) && !args.includes("--no-look")) {
+    const asked = spawnSync(process.execPath, [path.join(root, "scripts", "review.mjs"), "request-fixes", name, "--look", ...(stub ? ["--stub", stub] : [])], { cwd: root, encoding: "utf8", windowsHide: true });
+    let answer = null;
+    try {
+      answer = JSON.parse(asked.stdout.trim().split("\n").pop());
+    } catch {}
+    status.notes.push(answer?.ok ? `Look pass queued: ${answer.job.id}` : `Look pass not queued: ${answer?.error ?? "no answer"}`);
     save();
   }
 }

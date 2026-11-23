@@ -3,7 +3,7 @@
   the docs all read from here, so a new block is: the component, a demo, and one entry.
 */
 
-export type Group = "Scroll" | "Type" | "Pointer" | "Shader" | "3D" | "Video";
+export type Group = "Scroll" | "Type" | "Pointer" | "Shader" | "3D" | "Video" | "Section";
 
 export type Block = {
   slug: string;
@@ -18,7 +18,7 @@ export type Block = {
   props: Array<[string, string, string]>;
 };
 
-export const groups: Group[] = ["Scroll", "Type", "Pointer", "Shader", "3D", "Video"];
+export const groups: Group[] = ["Scroll", "Type", "Pointer", "Shader", "3D", "Video", "Section"];
 
 export const blocks: Block[] = [
   {
@@ -266,15 +266,20 @@ export const blocks: Block[] = [
     useFor: "The signature moment of a brand or product site. One per site.",
     usage: `import { ShardScene } from "@/motion/ShardScene";
 
-<ShardScene length={2} color="#eceae2" accent="#ff5b24">
-  <h2 style={{ opacity: "calc(1 - var(--p) * 2)" }}>Whole</h2>
-</ShardScene>`,
+<ShardScene
+  lines={["Most sites sit still.", "Yours will move."]}
+  length={2}
+  color="#eceae2"
+  accent="#ff5b24"
+/>`,
     props: [
       ["length", "2", "Screen heights the scene is held."],
       ["color", "#eceae2", "Body colour."],
       ["accent", "#ff5b24", "Rim light and highlighted shards."],
       ["assemble", "false", "Start blown apart and come together."],
-      ["children", "none", "HTML overlay. Reads progress from --p."],
+      ["lines", "none", "Two lines over the object. The first gives way to the second as scroll goes 0 to 1. Under reduced motion both show, stacked."],
+      ["linesClassName", "none", "Classes added to both lines (size, case)."],
+      ["children", "none", "HTML overlay. Reads progress from --p. Can be used with lines."],
     ],
   },
   {
@@ -351,6 +356,99 @@ export const blocks: Block[] = [
       ["poster", "required", "Still image. Shown while loading and under reduced motion."],
       ["length", "3", "Screen heights the video is held."],
       ["children", "none", "HTML overlay. Reads progress from --p."],
+    ],
+  },
+  {
+    slug: "work-grid",
+    name: "WorkGrid",
+    group: "Section",
+    summary: "Case studies in a grid. The cards rise in one after another.",
+    useFor: "The work section. An item with no image is a plain bordered panel, never a fake picture.",
+    usage: `import { WorkGrid } from "@/motion";
+
+<WorkGrid
+  label="Work"
+  heading="Recent projects"
+  items={[{ title: "Project", client: "Client", summary: "One-line result.", image: "/work/one.jpg", href: "/work/one" }]}
+/>`,
+    props: [
+      ["items", "required", "Array of { title, client?, summary?, image?, href? }."],
+      ["heading", "none", "Section heading."],
+      ["label", "none", "Small label above the heading."],
+      ["className", "none", "Classes for the section."],
+    ],
+  },
+  {
+    slug: "process-steps",
+    name: "ProcessSteps",
+    group: "Section",
+    summary: "Numbered steps. A line draws down the side as you scroll.",
+    useFor: "How the client works, from first call to hand-over.",
+    usage: `import { ProcessSteps } from "@/motion";
+
+<ProcessSteps
+  label="Process"
+  heading="How it works"
+  steps={[{ title: "Step title", text: "One or two sentences." }]}
+/>`,
+    props: [
+      ["steps", "required", "Array of { title, text }."],
+      ["heading", "none", "Section heading."],
+      ["label", "none", "Small label above the heading."],
+      ["className", "none", "Classes for the section."],
+    ],
+  },
+  {
+    slug: "pricing-tiers",
+    name: "PricingTiers",
+    group: "Section",
+    summary: "Pricing tiers side by side, with the featured one outlined.",
+    useFor: "Packages and prices. Only with prices the client has given.",
+    usage: `import { PricingTiers } from "@/motion";
+
+<PricingTiers
+  heading="Pricing"
+  tiers={[{ name: "Tier", price: "$0", note: "per month", includes: ["One thing"], cta: { label: "Start", href: "/contact" }, featured: true }]}
+/>`,
+    props: [
+      ["tiers", "required", "Array of { name, price, note?, includes, cta?, featured? }."],
+      ["heading", "none", "Section heading."],
+      ["label", "none", "Small label above the heading."],
+      ["className", "none", "Classes for the section."],
+    ],
+  },
+  {
+    slug: "faq-list",
+    name: "FaqList",
+    group: "Section",
+    summary: "Questions that open to show the answer.",
+    useFor: "Common questions. Native details elements: it works without JavaScript and every answer is in the page for search engines.",
+    usage: `import { FaqList } from "@/motion";
+
+<FaqList heading="Questions" items={[{ q: "A question?", a: "The answer." }]} />`,
+    props: [
+      ["items", "required", "Array of { q, a }."],
+      ["heading", "none", "Section heading."],
+      ["label", "none", "Small label above the heading."],
+      ["className", "none", "Classes for the section."],
+    ],
+  },
+  {
+    slug: "quote-block",
+    name: "QuoteBlock",
+    group: "Section",
+    summary: "A testimonial. The quote rises line by line.",
+    useFor: "One real quote from a named person. Never an invented one.",
+    usage: `import { QuoteBlock } from "@/motion";
+
+<QuoteBlock quote="What they said." name="Name" role="Role, company" />`,
+    props: [
+      ["quote", "required", "The quote."],
+      ["name", "required", "Who said it."],
+      ["role", "none", "Their role and company."],
+      ["heading", "none", "Section heading."],
+      ["label", "none", "Small label above the heading."],
+      ["className", "none", "Classes for the section."],
     ],
   },
 ];

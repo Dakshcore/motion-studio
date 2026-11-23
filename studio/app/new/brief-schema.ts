@@ -39,6 +39,8 @@ export const briefSchema = z.object({
   avoid: optional,
   supporting: optional,
   pages: optional,
+  sections: optional,
+  sectionNotes: optional,
   copy: optional,
   media: optional,
   domain: optional,

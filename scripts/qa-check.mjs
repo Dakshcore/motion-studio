@@ -10,6 +10,10 @@
 //   - more than 2px of sideways overflow,
 //   - with reduced motion: an h1, h2 or [data-final] element that is hidden.
 // Console errors and failed requests are written down but do not fail it.
+// Each pass also lists design notes (small text, empty stretches, thin cards, long lines,
+// small tap targets, heading count). They are advice: they never fail the gate.
+// The passes named in "look.passes" of studio/build-config.json are also cut into picture
+// tiles (qa/look/) that a person or the build agent can open one at a time.
 // Output: one full-page screenshot per pass and report.json. Exit code 1 on failure.
 import fs from "node:fs";
 import net from "node:net";
@@ -33,6 +37,13 @@ function qaConfig() {
   const file = (readJson(path.join(root, "studio", "build-config.json"), {}) ?? {}).qa ?? {};
   const num = (v, fallback) => (Number.isFinite(v) && v > 0 ? v : fallback);
   return { maxPassSeconds: num(file.maxPassSeconds, 300), parallel: Math.min(4, Math.round(num(file.parallel, 4))) };
+}
+
+/** The "look" key of studio/build-config.json: which passes are cut into tiles, and how many. */
+export function lookConfig() {
+  const file = (readJson(path.join(root, "studio", "build-config.json"), {}) ?? {}).look ?? {};
+  const passes = Array.isArray(file.passes) ? file.passes.filter((p) => typeof p === "string") : ["desktop-motion", "iphone13-motion"];
+  return { auto: file.auto !== false, passes, maxTiles: Number.isFinite(file.maxTiles) && file.maxTiles > 0 ? Math.round(file.maxTiles) : 10 };
 }
 
 /* Runs in the page. Lists the headings and [data-final] elements a visitor cannot see. */
@@ -95,6 +106,174 @@ function findBlocks() {
     out.push({ block: el.dataset.block, x: pct(r.left + scrollX, W), y: pct(r.top + scrollY, H), w: pct(r.width, W), h: pct(r.height, H), px: { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, page: W } });
   }
   return out;
+}
+
+/* Runs in the page. Design notes: things that are not broken but look weak. Advice only.
+   Measured at the top of the page, after everything has settled. */
+function findDesign(phone) {
+  const vh = window.innerHeight;
+  const vw = document.documentElement.clientWidth;
+  const out = [];
+  const add = (kind, el, text) => {
+    const owner = el?.closest?.("[data-block]");
+    if (out.filter((o) => o.kind === kind).length < 5) out.push({ kind, block: owner ? owner.dataset.block : "page", text });
+  };
+  const seen = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  const quote = (el) => JSON.stringify((el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 50));
+  const box = (el) => {
+    const r = el.getBoundingClientRect();
+    return { top: r.top + scrollY, bottom: r.bottom + scrollY, left: r.left, right: r.right, width: r.width, height: r.height };
+  };
+
+  const h1 = [...document.querySelectorAll("h1")].filter(seen).length;
+  if (h1 !== 1) out.push({ kind: "headings", block: "page", text: "the page has " + h1 + " h1 headings; it should have one" });
+
+  // Every element that holds text of its own, and every picture-like element.
+  const texts = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const done = new Set();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement;
+    if (!el || done.has(el) || !node.nodeValue.trim() || el.closest("script, style, noscript")) continue;
+    done.add(el);
+    if (!seen(el)) continue;
+    const b = box(el);
+    if (b.width > 0 && b.height > 0) texts.push({ el, b, size: parseFloat(getComputedStyle(el).fontSize) });
+  }
+  const media = [...document.querySelectorAll("img, svg, video, canvas, picture")]
+    .filter(seen)
+    .map((el) => ({ el, b: box(el) }))
+    .filter((m) => m.b.width > 24 && m.b.height > 24);
+
+  const small = new Set();
+  for (const t of texts) {
+    if (t.size >= 12 || small.has(t.size + t.el.tagName)) continue;
+    small.add(t.size + t.el.tagName);
+    add("small-text", t.el, "text at " + Math.round(t.size * 10) / 10 + "px is hard to read" + (phone ? " on a phone" : "") + ": <" + t.el.tagName.toLowerCase() + "> " + quote(t.el));
+  }
+
+  for (const t of texts) {
+    if (!/^(P|LI|BLOCKQUOTE|DD)$/.test(t.el.tagName)) continue;
+    const chars = (t.el.textContent || "").trim().length;
+    const line = parseFloat(getComputedStyle(t.el).lineHeight) || t.size * 1.2;
+    const rows = Math.max(1, Math.round(t.b.height / line));
+    if (rows >= 2 && chars / rows > 95) add("long-lines", t.el, "lines of about " + Math.round(chars / rows) + " characters are tiring to read (aim for 45 to 80): " + quote(t.el));
+  }
+
+  if (phone) {
+    for (const el of document.querySelectorAll("a[href], button")) {
+      if (!seen(el)) continue;
+      const parent = el.parentElement;
+      const inline = parent && /^(P|LI|SPAN|EM|STRONG)$/.test(parent.tagName) && (parent.textContent || "").trim().length > (el.textContent || "").trim().length + 4;
+      const r = el.getBoundingClientRect();
+      if (inline || r.width === 0 || r.height === 0 || r.height >= 40) continue;
+      add("tap-target", el, "a tap target only " + Math.round(r.height) + "px tall is hard to hit with a thumb (aim for 44): " + quote(el));
+    }
+  }
+
+  // Stretches of the page with nothing in them. Blocks much taller than the screen are
+  // scroll-driven (pinned): their empty height is scroll distance, not empty screen.
+  const blocks = [...document.querySelectorAll("[data-block]")].map((el) => ({ el, b: box(el) }));
+  const scrollDriven = [...blocks, ...[...document.querySelectorAll(".pin-spacer")].map((el) => ({ el, b: box(el) }))].filter((x) => x.b.height > vh * 1.5);
+  const spans = [...texts, ...media]
+    .filter((x) => getComputedStyle(x.el).position !== "fixed" && x.b.height < vh * 3)
+    .map((x) => [x.b.top, x.b.bottom])
+    .sort((a, b) => a[0] - b[0]);
+  const pageHeight = document.documentElement.scrollHeight;
+  let edge = 0;
+  for (const [top, bottom] of [...spans, [pageHeight, pageHeight]]) {
+    const from = edge;
+    edge = Math.max(edge, bottom);
+    if (top - from <= vh * 0.8) continue;
+    if (scrollDriven.some((x) => x.b.top <= from + 1 && x.b.bottom >= top - 1)) continue;
+    const owner = blocks.find((x) => x.b.top <= from + 1 && x.b.bottom >= top - 1)?.el ?? null;
+    add("empty", owner, "an empty stretch " + Math.round(top - from) + "px tall (" + Math.round(((top - from) / vh) * 10) / 10 + " screens) starting " + Math.round(from) + "px down the page");
+  }
+
+  // Cards that are mostly air: a bordered or filled box, narrower than the page, tall, with
+  // little in it.
+  const cards = [];
+  for (const el of document.body.querySelectorAll("div, li, article, section, a")) {
+    if (!seen(el)) continue;
+    const b = box(el);
+    if (b.height < 300 || b.height > vh * 1.5 || b.width < 120 || b.width > vw * 0.92) continue;
+    const st = getComputedStyle(el);
+    const bordered = ["Top", "Right", "Bottom", "Left"].filter((side) => parseFloat(st["border" + side + "Width"]) > 0 && st["border" + side + "Style"] !== "none").length >= 3;
+    const filled = st.backgroundColor !== "rgba(0, 0, 0, 0)" && st.backgroundColor !== "transparent";
+    if (!bordered && !filled) continue;
+    if (media.some((m) => el.contains(m.el) && m.b.height > 80)) continue;
+    const inside = texts.filter((t) => el.contains(t.el));
+    if (!inside.length) continue;
+    const used = inside.reduce((sum, t) => sum + t.b.height, 0);
+    if (used / b.height < 0.3) cards.push({ el, b, share: used / b.height });
+  }
+  for (const c of cards) {
+    if (cards.some((o) => o !== c && c.el.contains(o.el))) continue;
+    add("sparse", c.el, "a card " + Math.round(c.b.height) + "px tall whose text fills " + Math.round(c.share * 100) + "% of it looks empty: " + quote(c.el));
+  }
+  return out;
+}
+
+/* Runs in the page. Cuts a tall screenshot into tiles small enough to read. A tile that is
+   one flat colour is left out. Positions are in picture pixels. */
+async function cutTiles({ src, slice, scale, max }) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const tiles = [];
+  let skipped = 0;
+  for (let top = 0; top < img.naturalHeight; top += slice) {
+    const h = Math.min(slice, img.naturalHeight - top);
+    if (h < slice * 0.15 && tiles.length) break;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, top, img.naturalWidth, h, 0, 0, canvas.width, canvas.height);
+    const px = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let flat = true;
+    for (let i = 0; i < px.length && flat; i += 4 * 97) flat = Math.abs(px[i] - px[0]) + Math.abs(px[i + 1] - px[1]) + Math.abs(px[i + 2] - px[2]) < 24;
+    if (flat || tiles.length >= max) {
+      skipped++;
+      continue;
+    }
+    tiles.push({ from: top, to: top + h, data: canvas.toDataURL("image/png") });
+  }
+  return { tiles, skipped };
+}
+
+/** Writes the look tiles for the passes named in the config. Never throws. */
+async function writeLook(browser, results, out, look) {
+  const dir = path.join(out, "look");
+  const index = { made: new Date().toISOString(), passes: [] };
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const page = await browser.newPage();
+    for (const id of look.passes) {
+      const r = results.find((p) => p?.id === id);
+      const file = r && path.join(out, r.screenshot);
+      if (!r || !fs.existsSync(file)) continue;
+      const phone = id.startsWith("iphone");
+      const ratio = phone ? 3 : 1;
+      // Desktop: 1440 x 1800 as it is. Phone: one and a half screens, at two thirds size.
+      const src = "data:image/png;base64," + fs.readFileSync(file).toString("base64");
+      const cut = await page.evaluate(cutTiles, { src, slice: phone ? 1266 * ratio : 1800, scale: phone ? 2 / 3 : 1, max: look.maxTiles });
+      const tiles = cut.tiles.map((t, n) => {
+        const name = id + "-" + String(n + 1).padStart(2, "0") + ".png";
+        fs.writeFileSync(path.join(dir, name), Buffer.from(t.data.split(",")[1], "base64"));
+        const from = Math.round(t.from / ratio);
+        const to = Math.round(t.to / ratio);
+        const blocks = [...new Set((r.blocks ?? []).filter((b) => b.px && b.px.y < to && b.px.y + b.px.h > from).map((b) => b.block))];
+        return { file: name, from, to, blocks };
+      });
+      index.passes.push({ id, tiles, skipped: cut.skipped });
+    }
+    await page.close();
+  } catch (e) {
+    index.error = String(e.message || e).slice(0, 300);
+  }
+  writeJson(path.join(dir, "index.json"), index);
+  return index;
 }
 
 /* Runs in the page. Resolves when the fonts are in and no picture or video is still loading. */
@@ -335,6 +514,7 @@ async function runPass(browser, pass, url, out, { maxPassSeconds = 0, legacy = f
     if (result.overflowPx > MAX_OVERFLOW) result.wide = await page.evaluate(findWide, MAX_OVERFLOW);
     await toTop();
     result.blocks = await page.evaluate(findBlocks);
+    result.design = await page.evaluate(findDesign, pass.id.startsWith("iphone")).catch(() => []);
     result.scrollY = await page.evaluate(() => window.scrollY);
     // End CSS transitions and finite CSS animations, and reset endless ones.
     await page.evaluate(() => {
@@ -431,6 +611,7 @@ export async function runGate({ url, out, site = "" }) {
   const began = Date.now();
   const browser = await chromium.launch();
   const results = new Array(passes.length);
+  let look = null;
   let next = 0;
   const worker = async () => {
     while (next < passes.length) {
@@ -440,10 +621,11 @@ export async function runGate({ url, out, site = "" }) {
   };
   try {
     await Promise.all(Array.from({ length: legacy ? 1 : config.parallel }, worker));
+    look = await writeLook(browser, results, out, lookConfig());
   } finally {
     await browser.close();
   }
-  const report = { site, url, checked: new Date().toISOString(), lock: site ? lockPrint(site) : "", pass: results.every((r) => r.pass), seconds: Math.round((Date.now() - began) / 100) / 10, passes: results };
+  const report = { site, url, checked: new Date().toISOString(), lock: site ? lockPrint(site) : "", pass: results.every((r) => r.pass), seconds: Math.round((Date.now() - began) / 100) / 10, passes: results, look };
   writeJson(path.join(out, "report.json"), report);
   return report;
 }
@@ -527,7 +709,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   for (const p of report.passes) {
     console.log(`${p.pass ? "pass" : "FAIL"}  ${p.id}  ${p.seconds ?? "?"}s (${Object.entries(p.stages ?? {}).map(([k, v]) => `${k} ${v}`).join(", ")}), overflow ${p.overflowPx}px, ${p.consoleErrors.length} console errors, ${p.failedRequests.length} failed requests`);
     for (const f of p.failures) console.log(`      ${f}`);
+    for (const d of p.design ?? []) console.log(`      note (${d.block}): ${d.text}`);
   }
+  const tiles = (report.look?.passes ?? []).reduce((n, p) => n + p.tiles.length, 0);
+  if (tiles) console.log(`${tiles} look tiles in qa/look`);
   if (report.seconds) console.log(`whole run ${report.seconds}s`);
   console.log(report.pass ? "\nQA gate: pass" : "\nQA gate: FAIL");
   process.exit(report.pass ? 0 : 1);

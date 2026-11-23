@@ -1,5 +1,5 @@
 {
-  "status": "fixes-requested",
+  "status": "in-review",
   "notes": [],
   "approvals": [
     {
@@ -9,13 +9,17 @@
     {
       "ts": "2026-11-23T08:08:25.994Z",
       "action": "fixes-requested"
+    },
+    {
+      "ts": "2026-11-23T08:12:26.752Z",
+      "action": "in-review"
     }
   ],
   "fixJobs": [
     {
       "id": "fix-mwszhlze0b",
       "ts": "2026-11-23T08:08:25.994Z",
-      "state": "running",
+      "state": "done",
       "flagged": [
         "brief",
         "Magnetic",

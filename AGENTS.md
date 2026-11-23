@@ -110,3 +110,13 @@ Every clip needs a poster image (first frame as JPG) and no sound track.
 - A site made before 2026-11-22 needs these in its `package.json` before `sync-blocks`: `@react-three/drei`, `@react-three/postprocessing`, `postprocessing`, `maath`, `three-custom-shader-material`, `@paper-design/shaders-react`. `npm run migrate -- <name> --sync-blocks --add-packages` adds them at the template's versions. Then run `npm install`.
 - Keep three.js at 0.187 until `postprocessing` supports a newer one.
 - This is Next.js 16. Read `node_modules/next/dist/docs/` before using an API you are unsure of.
+
+## Seeing the page, design notes and section blocks (Phase 6)
+
+- The QA gate also writes design notes per pass (`design` in `report.json`, printed by `npm run qa` as "note"): text under 12 px, an empty stretch over 0.8 of a screen, a bordered or filled card over 300 px tall whose text fills under 30% of it, lines over 95 characters, a phone tap target under 40 px tall, and an h1 count other than one. They are advice and never fail the gate. They are measured on a still page, so a pinned section can show an empty stretch a visitor never sees.
+- The gate cuts the screenshots of the passes in `look.passes` (`studio/build-config.json`) into tiles in `.studio-build/qa/look/`, with `index.json` (file, pixel range, blocks in it). Desktop tiles are 1440 x 1800. Phone tiles are one and a half screens at two thirds size. A flat-colour tile is skipped. `look.maxTiles` is the limit per pass.
+- A look pass is a fix job with `look: true`: `npm run review -- request-fixes <name> --look`. Its brief lists the tiles and the design notes, the agent opens the tiles with Read, and every block on the page is flagged so the scope report stays quiet. It uses the `fix` limits. The agent still cannot see its own changes: the QA run after the pass is the check.
+- A build that ends well queues one look pass by itself (`look.auto`, on by default; `--no-look` on the runner skips it). A fix never queues another, so it cannot loop. The site is in review only after that pass.
+- `ShardScene` takes `lines: [string, string]` (and `linesClassName`): line one gives way to line two as the shards come apart, and both show stacked under reduced motion. Use it instead of hand-made crossfading children.
+- Section blocks, registry group "Section": `WorkGrid`, `ProcessSteps`, `PricingTiers`, `FaqList`, `QuoteBlock`. Their slots are in `studio/motion/slots.json`. A price, client name, quote or result the brief does not give is a `[CLIENT: ...]` marker, never invented.
+- The New client form has five section checkboxes (work, process, pricing, faq, testimonial) and a notes field. They land in `brief.md` as `- Sections:` and `- Section notes:`.

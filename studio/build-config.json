@@ -21,6 +21,14 @@
     "maxPassSeconds": 300,
     "parallel": 4
   },
+  "look": {
+    "auto": true,
+    "passes": [
+      "desktop-motion",
+      "iphone13-motion"
+    ],
+    "maxTiles": 10
+  },
   "prices": {
     "sonnet": {
       "inputPerM": 2,

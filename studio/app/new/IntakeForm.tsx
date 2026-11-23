@@ -47,6 +47,14 @@ function Field({
   );
 }
 
+const sectionOptions = [
+  ["work", "Work"],
+  ["process", "Process"],
+  ["pricing", "Pricing"],
+  ["faq", "FAQ"],
+  ["testimonial", "Testimonial"],
+] as const;
+
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <fieldset className="grid gap-x-10 border-t border-line py-12 md:grid-cols-12">
@@ -355,6 +363,25 @@ export function IntakeForm() {
 
       <Group title="Content">
         <Field label="Pages" name="pages" values={v} placeholder="One page" />
+        <div>
+          <p className="label mb-3">Sections</p>
+          <div className="flex flex-wrap gap-x-8 gap-y-3">
+            {sectionOptions.map(([value, text]) => (
+              <label key={value} className="flex items-center gap-3 text-[16px] text-ink">
+                <input
+                  type="checkbox"
+                  name="sections"
+                  value={value}
+                  defaultChecked={(v?.sections ?? "").split(", ").includes(value)}
+                  className="h-5 w-5 accent-[var(--color-accent)]"
+                />
+                {text}
+              </label>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[14px] leading-[1.4] text-muted">Leave all empty and they will be picked to fit.</p>
+        </div>
+        <Field label="Notes for these sections (what exists already)" name="sectionNotes" long values={v} placeholder="Six past projects with photos. No prices yet." />
         <Field label="Copy: who writes it, when it arrives" name="copy" values={v} />
         <Field label="Photos and video: who supplies them, when" name="media" values={v} hint="Clips from the video generator go here too." />
       </Group>

@@ -4,7 +4,9 @@
 //   npm run review -- note-resolve <name> <id>
 //   npm run review -- placeholder-resolve <name> <id>   records who and when
 //   npm run review -- approve <name>                    refuses while a gate is open
-//   npm run review -- request-fixes <name> [--no-run] [--stub <script>]
+//   npm run review -- request-fixes <name> [--look] [--no-run] [--stub <script>]
+//     --look: a look pass. The brief also lists the QA picture tiles and the design notes,
+//     and the agent is asked to open the tiles and fix what plainly looks wrong.
 //
 // Every command prints one JSON object. Exit 1 means it refused: see "error".
 import fs from "node:fs";
@@ -156,7 +158,12 @@ if (command === "request-fixes") {
   const problems = qaProblems(qaReport(name));
   const open = placeholders(name).filter((e) => e.status !== "resolved");
   const notes = review.notes.filter((n) => !n.resolved);
-  if (!problems.length && !open.length && !notes.length) refuse("There is nothing to fix: no failing QA item, no open placeholder, no open note.");
+  const look = rest.includes("--look");
+  const report = qaReport(name);
+  const tiles = (report?.look?.passes ?? []).flatMap((p) => p.tiles.map((t) => ({ ...t, pass: p.id })));
+  const design = (report?.passes ?? []).flatMap((p) => (p.design ?? []).map((d) => ({ ...d, pass: p.id })));
+  if (look && !tiles.length) refuse("There are no look tiles. Run npm run qa for this site first.");
+  if (!look && !problems.length && !open.length && !notes.length) refuse("There is nothing to fix: no failing QA item, no open placeholder, no open note.");
 
   const lines = [
     `# Fix brief for ${name}`,
@@ -180,11 +187,38 @@ if (command === "request-fixes") {
     ...(notes.length ? notes.map((n) => `- ${n.id} [${n.pass}] at x ${n.x}%, y ${n.y}%, block: ${n.block || "none given"}. ${n.text.replace(/\s+/g, " ")}`) : ["None."]),
     "",
   ];
+  if (look) {
+    // The same note often shows in several passes. List each once, with the passes it came from.
+    const merged = new Map();
+    for (const d of design) {
+      const key = `${d.kind}|${d.block}|${d.text.replace(/\d+/g, "#")}`;
+      const at = merged.get(key);
+      if (at) at.passes.includes(d.pass) || at.passes.push(d.pass);
+      else merged.set(key, { ...d, passes: [d.pass] });
+    }
+    lines.push(
+      "## Look at the page",
+      "",
+      "These pictures are the finished page, cut into tiles from top to bottom. Open every one with the Read tool before you change anything.",
+      "\"from\" and \"to\" are CSS pixels down the page. A stretch that was one flat colour has no tile.",
+      "",
+      ...tiles.map((t) => `- .studio-build/qa/look/${t.file} [${t.pass}] ${t.from} to ${t.to}px, blocks: ${t.blocks.join(", ") || "none"}`),
+      "",
+      "## Design notes from the QA gate",
+      "",
+      "Measured, not judged. Each is a hint: check it against the pictures. A pinned or scroll-driven section shows empty height in a still picture that a visitor never sees.",
+      "",
+      ...(merged.size ? [...merged.values()].map((d) => `- [${d.passes.join(", ")}] block: ${d.block}. ${d.text}`) : ["None."]),
+      "",
+    );
+  }
   fs.mkdirSync(buildDir(name), { recursive: true });
   fs.writeFileSync(path.join(buildDir(name), "fix-brief.md"), lines.join("\n"));
 
-  const flagged = [...new Set([...problems.map((p) => p.block), ...open.map((e) => e.block || "page"), ...notes.map((n) => n.block || "page")])];
-  const job = { id: newId("fix"), ts: new Date().toISOString(), state: "queued", flagged };
+  // A look pass may touch any block on the page, so all of them are in scope.
+  const everything = look ? ["page", ...scan(dir).blocksUsed, ...tiles.flatMap((t) => t.blocks)] : [];
+  const flagged = [...new Set([...problems.map((p) => p.block), ...open.map((e) => e.block || "page"), ...notes.map((n) => n.block || "page"), ...everything])];
+  const job = { id: newId("fix"), ts: new Date().toISOString(), state: "queued", flagged, ...(look ? { look: true } : {}) };
   review.fixJobs.push(job);
   review.status = "fixes-requested";
   review.approvals.push({ ts: job.ts, action: "fixes-requested" });
@@ -211,7 +245,7 @@ if (command === "request-fixes") {
     }
     job.queueId = started.job;
   }
-  out({ ok: true, job, sources: { qa: problems.length, placeholders: open.length, notes: notes.length }, brief: `sites/${name}/.studio-build/fix-brief.md` });
+  out({ ok: true, job, sources: { qa: problems.length, placeholders: open.length, notes: notes.length, ...(look ? { tiles: tiles.length, design: design.length } : {}) }, brief: `sites/${name}/.studio-build/fix-brief.md` });
 }
 
 refuse("Commands: state, note-add, note-resolve, placeholder-resolve, approve, request-fixes.");

@@ -34,10 +34,13 @@ export async function retryBuild(name: string): Promise<string> {
 */
 export async function createSite(_prev: IntakeState, formData: FormData): Promise<IntakeState> {
   const values: Record<string, string> = {};
+  // The Sections checkboxes share one name. Join them into one answer.
+  const sections = formData.getAll("sections").filter((v): v is string => typeof v === "string");
   for (const [key, value] of formData.entries()) {
     // One line per answer keeps brief.md readable and its "Sentence:" line intact.
     if (typeof value === "string" && !key.startsWith("$")) values[key] = value.replace(/\s+/g, " ").trim();
   }
+  values.sections = sections.join(", ");
   const get = (key: string) => values[key] ?? "";
   const fail = (message: string): IntakeState => ({ ok: false, message, values });
 
@@ -93,6 +96,8 @@ Sentence: ${get("sentence")}
 
 ## Content
 - Pages: ${or("pages", "one page")}
+- Sections: ${or("sections", "not set, pick to fit")}
+- Section notes: ${or("sectionNotes", "none")}
 - Copy: ${or("copy", "first draft written with the site, client to edit")}
 - Photos and video: ${or("media", "none supplied")}
 

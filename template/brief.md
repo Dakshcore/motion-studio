@@ -24,6 +24,7 @@ Sentence:
 
 ## Content
 - Pages:
+- Sections (work, process, pricing, FAQ, testimonial): 
 - Copy: who writes it, when it arrives:
 - Photos and video: who supplies them, when they arrive:
 
