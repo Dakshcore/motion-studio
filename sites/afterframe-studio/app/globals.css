@@ -4,11 +4,11 @@
 /* Tokens for this client. Set them from brief.md. */
 :root {
   color-scheme: dark;
-  --ground: #0f0f0d;
-  --ink: #eceae2;
-  --muted: #9a988e;
-  --line: #2c2b27;
-  --accent: #ff5b24;
+  --ground: #0b0a09;
+  --ink: #ece7dd;
+  --muted: #8d897c;
+  --line: #262420;
+  --accent: #ffab2e;
 }
 
 @theme inline {
@@ -18,6 +18,7 @@
   --color-line: var(--line);
   --color-accent: var(--accent);
   --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-display-face), system-ui, sans-serif;
   --font-mono: var(--font-mono-face), ui-monospace, monospace;
 }
 
@@ -40,9 +41,8 @@ body {
 
 @layer components {
   .display {
-    font-variation-settings: "wdth" 125;
-    font-weight: 800;
-    letter-spacing: -0.03em;
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
   }
   .label {
     font-family: var(--font-mono);

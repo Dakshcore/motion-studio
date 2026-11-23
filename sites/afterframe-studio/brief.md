@@ -35,5 +35,10 @@ Sentence: A studio site that sells motion websites by being one.
 - Launch date: not set
 
 ## Open items
-- A line that reads [CLIENT: ...] is a fact the client has not given yet. It is listed in placeholders.json. Do not fill it with a guess.
-- Nothing is built yet. Build from this brief, then list what is still a placeholder here.
+- [CLIENT: contact address for the site] — the contact email is still a placeholder, shown in the hero CTA on the contact section. Tracked in placeholders.json as "brief-contact".
+- Design choices made for "not set" answers (edit freely, nothing below is a client fact):
+  - Sites they like: none given, so no outside reference was used — look and motion were built from the "dark, cinematic, confident" words and the colours/type in the brief only.
+  - Blocks used: ShaderFill (hero background, grain), LineReveal (headline and paragraphs), ClipReveal (the "what this site is not" panel), ShardScene (the signature moment), HorizontalTrack (the four-panel "what the studio builds" row), Magnetic (the contact CTA).
+  - The four HorizontalTrack panels ("Scroll", "Type", "Pointer", "3D") are first-draft service copy derived from the brief's own list of motion types, not client-supplied names — the owner should edit the wording.
+  - Domain and launch date: still not set; nothing was assumed for either.
+- Motion was built and the build/lint pass, but was not checked by eye in a browser (no browser available in this session). The owner should look at it with motion on and with reduced motion on before publishing.
