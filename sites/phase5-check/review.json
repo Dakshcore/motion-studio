@@ -1,11 +1,64 @@
 {
-  "status": "in-review",
-  "notes": [],
+  "status": "fixes-requested",
+  "notes": [
+    {
+      "id": "note-mwsvz6y400",
+      "pass": "desktop-motion",
+      "x": 17.37,
+      "y": 10.39,
+      "text": "Client content for copy-linereveal-opening-hours (opening hours): \"Test fixture answer: Monday to Friday, 9 to 5\". Use this text as written and add nothing to it.",
+      "block": "LineReveal",
+      "resolved": false,
+      "source": "content-import",
+      "placeholder": "copy-linereveal-opening-hours"
+    },
+    {
+      "id": "note-mwsvz6y401",
+      "pass": "desktop-motion",
+      "x": 50,
+      "y": 96.18,
+      "text": "Client content for copy-magnetic-contact-email-address (contact email address): \"fixture@example.com\". Use this text as written and add nothing to it.",
+      "block": "Magnetic",
+      "resolved": false,
+      "source": "content-import",
+      "placeholder": "copy-magnetic-contact-email-address"
+    },
+    {
+      "id": "note-mwsvz6y402",
+      "pass": "desktop-motion",
+      "x": 50,
+      "y": 96.18,
+      "text": "Client content for copy-magnetic-opening-hours (opening hours): \"Test fixture answer: Monday to Friday, 9 to 5\". Use this text as written and add nothing to it.",
+      "block": "Magnetic",
+      "resolved": false,
+      "source": "content-import",
+      "placeholder": "copy-magnetic-opening-hours"
+    }
+  ],
   "approvals": [
     {
       "ts": "2026-11-23T05:54:14.054Z",
       "action": "in-review"
+    },
+    {
+      "ts": "2026-11-23T06:30:07.847Z",
+      "action": "content-imported (3)"
+    },
+    {
+      "ts": "2026-11-23T06:35:34.665Z",
+      "action": "fixes-requested"
     }
   ],
-  "fixJobs": []
+  "fixJobs": [
+    {
+      "id": "fix-mwsw6749ff",
+      "ts": "2026-11-23T06:35:34.665Z",
+      "state": "running",
+      "flagged": [
+        "LineReveal",
+        "Magnetic"
+      ],
+      "queueId": "job-mwsw67bn1r"
+    }
+  ]
 }
