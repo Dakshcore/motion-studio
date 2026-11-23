@@ -1,5 +1,5 @@
 {
-  "status": "in-review",
+  "status": "fixes-requested",
   "notes": [],
   "approvals": [
     {
@@ -13,6 +13,14 @@
     {
       "ts": "2026-11-23T08:12:26.752Z",
       "action": "in-review"
+    },
+    {
+      "ts": "2026-11-23T08:22:30.272Z",
+      "action": "in-review"
+    },
+    {
+      "ts": "2026-11-23T08:22:30.527Z",
+      "action": "fixes-requested"
     }
   ],
   "fixJobs": [
@@ -33,6 +41,27 @@
       ],
       "look": true,
       "queueId": "job-mwszhm6zai"
+    },
+    {
+      "id": "fix-mwszzpmn6t",
+      "ts": "2026-11-23T08:22:30.527Z",
+      "state": "running",
+      "flagged": [
+        "brief",
+        "page",
+        "Magnetic",
+        "FaqList",
+        "HorizontalTrack",
+        "LineReveal",
+        "PricingTiers",
+        "ProcessSteps",
+        "ShaderFill",
+        "ShaderHero",
+        "ShardScene",
+        "SmoothScroll"
+      ],
+      "look": true,
+      "queueId": "job-mwszzptwlq"
     }
   ]
 }
