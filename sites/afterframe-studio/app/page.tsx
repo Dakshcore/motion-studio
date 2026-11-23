@@ -55,7 +55,7 @@ export default function Home() {
           </LineReveal>
         </div>
         <ClipReveal from="bottom" className="aspect-[4/5]">
-          <div className="flex h-full w-full flex-col items-start justify-end gap-2 bg-accent p-8 text-ground">
+          <div className="flex h-full w-full flex-col items-start justify-between gap-2 bg-accent p-8 text-ground">
             <span className="label text-ground/70">What this site is not</span>
             <p className="display text-[clamp(1.6rem,3.2vw,2.6rem)] leading-tight uppercase">
               No stock photos. No fake logos. No invented numbers.
@@ -85,7 +85,7 @@ export default function Home() {
         <span className="label">What the studio builds</span>
       </section>
 
-      <HorizontalTrack trackClassName="gap-6 px-5 md:px-10">
+      <HorizontalTrack trackClassName="items-center gap-6 px-5 md:px-10">
         {services.map((s) => (
           <article
             key={s.index}
