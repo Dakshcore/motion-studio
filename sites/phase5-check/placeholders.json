@@ -1,0 +1,20 @@
+[
+  {
+    "id": "copy-linereveal-opening-hours",
+    "block": "LineReveal",
+    "need": "opening hours",
+    "status": "open"
+  },
+  {
+    "id": "copy-magnetic-contact-email-address",
+    "block": "Magnetic",
+    "need": "contact email address",
+    "status": "open"
+  },
+  {
+    "id": "copy-magnetic-opening-hours",
+    "block": "Magnetic",
+    "need": "opening hours",
+    "status": "open"
+  }
+]

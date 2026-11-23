@@ -1,14 +1,14 @@
 @import "tailwindcss";
 @import "../motion/motion.css";
 
-/* Tokens for this client. Set them from brief.md. */
+/* Tokens for this client. Set from brief.md: steady, clean, friendly. */
 :root {
   color-scheme: dark;
-  --ground: #0f0f0d;
-  --ink: #eceae2;
-  --muted: #9a988e;
-  --line: #2c2b27;
-  --accent: #ff5b24;
+  --ground: #101214;
+  --ink: #f1efe8;
+  --muted: #8b9290;
+  --line: #22262a;
+  --accent: #3ddc84;
 }
 
 @theme inline {

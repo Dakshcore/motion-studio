@@ -36,4 +36,10 @@ Sentence: A one-page site for a small bicycle repair shop that shows the care th
 - Launch date: not set
 
 ## Open items
-- None yet.
+- [CLIENT: contact email address] — shown as a placeholder near the "Email the shop" button and in the footer, and left blank in the mailto link.
+- [CLIENT: opening hours] — shown as a placeholder in the booking section and in the footer.
+- Typeface: not set in the brief, so kept the template's Archivo (display) and JetBrains Mono (labels) — a clean geometric sans with a technical mono accent, fitting "steady, clean, friendly".
+- Sites they like / what to avoid: not set, so no reference styling was copied from elsewhere.
+- Supporting motion and block choices: not set, so chosen to fit the brief — ShaderFill (grain) for the hero background, CharReveal/LineReveal for text, ClipReveal for the services panel, Magnetic on the contact button, PinScrub for the signature story (no photos or video were supplied, so no image- or video-based blocks were used).
+- Handoff (domain, Vercel owner, launch date): not set, no action needed until the owner has that information.
+- Motion was built and typechecked but not checked by eye in a browser — no browser is available in this environment.
