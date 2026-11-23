@@ -3,7 +3,7 @@
     "id": "copy-linereveal-opening-hours",
     "block": "LineReveal",
     "need": "opening hours",
-    "status": "open",
+    "status": "resolved",
     "source": {
       "file": "p5-answers.json",
       "importedAt": "2026-11-23T06:30:07.847Z"
@@ -13,7 +13,7 @@
     "id": "copy-magnetic-contact-email-address",
     "block": "Magnetic",
     "need": "contact email address",
-    "status": "open",
+    "status": "resolved",
     "source": {
       "file": "p5-answers.json",
       "importedAt": "2026-11-23T06:30:07.847Z"
@@ -23,7 +23,7 @@
     "id": "copy-magnetic-opening-hours",
     "block": "Magnetic",
     "need": "opening hours",
-    "status": "open",
+    "status": "resolved",
     "source": {
       "file": "p5-answers.json",
       "importedAt": "2026-11-23T06:30:07.847Z"
