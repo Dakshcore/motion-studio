@@ -52,3 +52,6 @@ body {
     color: var(--muted);
   }
 }
+
+/* fake-claude: css-move */
+main > section:nth-of-type(2) { padding-top: 30rem; }
