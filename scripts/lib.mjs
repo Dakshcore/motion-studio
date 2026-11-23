@@ -87,6 +87,76 @@ export function buildConfig(kind = "build") {
   };
 }
 
+/**
+ * US dollars per million tokens for a model, from the "prices" key of
+ * studio/build-config.json. A key matches when the model's name contains it. null when
+ * no key matches: then no cost is estimated.
+ */
+export function priceFor(model) {
+  const table = (readJson(path.join(root, "studio", "build-config.json"), {}) ?? {}).prices ?? {};
+  const key = Object.keys(table).find((k) => String(model).includes(k));
+  return key ? table[key] : null;
+}
+
+/** The cost of a token count { input, output, cacheRead, cacheWrite5m, cacheWrite1h } at a price row. */
+export function estimateCost(tokens, price) {
+  if (!price) return 0;
+  const usd =
+    tokens.input * (price.inputPerM ?? 0) +
+    tokens.output * (price.outputPerM ?? 0) +
+    tokens.cacheRead * (price.cacheReadPerM ?? 0) +
+    tokens.cacheWrite5m * (price.cacheWrite5mPerM ?? 0) +
+    tokens.cacheWrite1h * (price.cacheWrite1hPerM ?? 0);
+  return Math.round(usd) / 1e6;
+}
+
+/**
+ * Counts the tokens of a run from the events of its stream log. Feed it every event in
+ * order. Token use is kept per model answer, by message id: the log repeats a message once
+ * per part and its counts only grow, so the largest value seen is kept. The end of an
+ * answer (message_delta) gives the cache writes as one number, without the split by
+ * lifetime that the start gave, so that number is used only when no split was seen.
+ */
+export function tokenCounter(fallbackModel) {
+  const usage = new Map();
+  let model = "";
+  let current = "";
+  const count = (id, u) => {
+    if (!id || !u) return;
+    const seen = usage.get(id) ?? { split: false, tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 } };
+    const next = { input: u.input_tokens, output: u.output_tokens, cacheRead: u.cache_read_input_tokens };
+    if (u.cache_creation) {
+      seen.split = true;
+      next.cacheWrite5m = u.cache_creation.ephemeral_5m_input_tokens;
+      next.cacheWrite1h = u.cache_creation.ephemeral_1h_input_tokens;
+    } else if (!seen.split) {
+      next.cacheWrite5m = u.cache_creation_input_tokens;
+    }
+    for (const key of Object.keys(seen.tokens)) if (typeof next[key] === "number" && next[key] > seen.tokens[key]) seen.tokens[key] = next[key];
+    usage.set(id, seen);
+  };
+  return {
+    feed(event) {
+      const piece = event?.type === "stream_event" ? String(event.event?.type ?? "") : "";
+      if (piece === "message_start") {
+        current = event.event.message?.id ?? "";
+        if (event.event.message?.model) model = event.event.message.model;
+        count(current, event.event.message?.usage);
+      }
+      if (piece === "message_delta") count(current, event.event.usage);
+      if (event?.type === "assistant" && event.message?.id) {
+        if (event.message.model) model = event.message.model;
+        count(event.message.id, event.message.usage);
+      }
+    },
+    totals() {
+      const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 };
+      for (const one of usage.values()) for (const key of Object.keys(tokens)) tokens[key] += one.tokens[key];
+      return { tokens, answers: usage.size, model: model || fallbackModel, costEstimated: estimateCost(tokens, priceFor(model || fallbackModel)) };
+    },
+  };
+}
+
 export const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true, maxBuffer: 32 * 1024 * 1024 });
 
 /** The current commit, or "". */

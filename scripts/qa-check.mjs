@@ -17,13 +17,23 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { buildDir, cleanEnv, killTree, lockPrint, root, siteDir, validName, writeJson } from "./lib.mjs";
+import { buildDir, cleanEnv, killTree, lockPrint, readJson, root, siteDir, validName, writeJson } from "./lib.mjs";
 
 const MAX_OVERFLOW = 2;
 // Page time given to one-shot animations to finish before the screenshot.
 const SETTLE_MS = 4000;
 // Page time given to the frozen blocks to draw their fixed frame.
 const FREEZE_MS = 800;
+// The settle runs in steps of this much page time and ends early once the page's DOM has
+// not changed for two steps in a row.
+const SETTLE_STEP = 500;
+
+/** The "qa" key of studio/build-config.json: the per-pass limit and how many passes run at once. */
+function qaConfig() {
+  const file = (readJson(path.join(root, "studio", "build-config.json"), {}) ?? {}).qa ?? {};
+  const num = (v, fallback) => (Number.isFinite(v) && v > 0 ? v : fallback);
+  return { maxPassSeconds: num(file.maxPassSeconds, 300), parallel: Math.min(4, Math.round(num(file.parallel, 4))) };
+}
 
 /* Runs in the page. Lists the headings and [data-final] elements a visitor cannot see. */
 function findHidden() {
@@ -78,7 +88,11 @@ function findBlocks() {
   for (const el of document.querySelectorAll("[data-block]")) {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
-    out.push({ block: el.dataset.block, x: pct(r.left + scrollX, W), y: pct(r.top + scrollY, H), w: pct(r.width, W), h: pct(r.height, H) });
+    // The percentages place the box on a picture of any size. "px" is the same box in CSS
+    // pixels with the page width: the visual check cuts by it, because a percentage with
+    // two decimals is a step of nearly 2 px on a tall phone page, and the same block would
+    // be cut 1 or 2 px apart once the page height changed.
+    out.push({ block: el.dataset.block, x: pct(r.left + scrollX, W), y: pct(r.top + scrollY, H), w: pct(r.width, W), h: pct(r.height, H), px: { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, page: W } });
   }
   return out;
 }
@@ -147,7 +161,7 @@ async function realFrames() {
   }
 }
 
-async function runPass(browser, pass, url, out) {
+async function runPass(browser, pass, url, out, { maxPassSeconds = 0, legacy = false } = {}) {
   const context = await browser.newContext(pass.context);
   const page = await context.newPage();
   const began = Date.now();
@@ -227,12 +241,26 @@ async function runPass(browser, pass, url, out) {
       last = count;
     }
   };
+  // Real seconds spent in each stage of the pass: load, scroll, settle, freeze, capture.
+  const stages = {};
+  let stageName = "load";
+  let stageBegan = Date.now();
+  const stage = (next) => {
+    stages[stageName] = Math.round(((stages[stageName] ?? 0) + (Date.now() - stageBegan) / 1000) * 10) / 10;
+    stageName = next;
+    stageBegan = Date.now();
+  };
   const result = { id: pass.id, pass: true, pageErrors: [], overflowPx: 0, hidden: [], wide: [], blocks: [], consoleErrors: [], failedRequests: [], screenshot: `${pass.id}.png` };
   page.on("pageerror", (e) => result.pageErrors.push(String(e.message || e).slice(0, 500)));
   page.on("console", (m) => m.type() === "error" && result.consoleErrors.push(m.text().slice(0, 500)));
   page.on("requestfailed", (r) => result.failedRequests.push(`${r.url().slice(0, 200)} (${r.failure()?.errorText ?? "failed"})`));
   page.on("response", (r) => r.status() >= 400 && result.failedRequests.push(`${r.url().slice(0, 200)} (${r.status()})`));
 
+  // A pass that runs past qa.maxPassSeconds is cut off: closing its context ends whatever
+  // step it is in.
+  let over = false;
+  const limit = maxPassSeconds > 0 ? setTimeout(() => ((over = true), context.close().catch(() => {})), maxPassSeconds * 1000) : null;
+  const changes = () => page.evaluate(() => window.__qaChanges ?? 0);
   try {
     await page.goto(url, { waitUntil: "load", timeout: 60000 });
     await idle();
@@ -243,6 +271,7 @@ async function runPass(browser, pass, url, out) {
     await quiet();
     await tick(600);
 
+    stage("scroll");
     const height = pass.context.viewport.height;
     let y = 0;
     for (let step = 0; step < 400; step++) {
@@ -268,20 +297,31 @@ async function runPass(browser, pass, url, out) {
       }
     };
     await toTop();
+    stage("settle");
     // Settle: everything loaded, every one-shot animation run to its end, videos parked,
     // and the layout the same for two looks in a row.
     await idle();
     await page.evaluate(assetsReady);
     await quiet();
-    await tick(SETTLE_MS);
+    if (legacy) await tick(SETTLE_MS);
+    stage("freeze");
     // Blocks that draw frame by frame hold one fixed frame from here on (useStill in
-    // motion/core.ts). They ran normally for the whole pass up to this point.
+    // motion/core.ts). They ran normally through the load and the scroll walk. The freeze
+    // comes before the long settle, so the settle's frames do not each redraw a canvas.
     await page.evaluate(() => {
       document.documentElement.setAttribute("data-motion-freeze", "");
       window.dispatchEvent(new Event("motion:freeze"));
     });
     await quiet();
     await tick(FREEZE_MS);
+    if (!legacy) {
+      stage("settle");
+      for (let spent = 0, still = 0; spent < SETTLE_MS && still < 2; spent += SETTLE_STEP) {
+        const before = await changes();
+        await tick(SETTLE_STEP);
+        still = (await changes()) === before ? still + 1 : 0;
+      }
+    }
     await quiet();
     await tick(200);
     await page.evaluate(parkVideos);
@@ -306,6 +346,7 @@ async function runPass(browser, pass, url, out) {
         } catch {}
       }
     });
+    stage("capture");
     // The whole page in one picture, without resizing the viewport. A full-page screenshot
     // that resizes it fires resize handlers on a paused clock: canvases clear and never
     // redraw, and scroll-driven layout is measured again half way.
@@ -326,12 +367,20 @@ async function runPass(browser, pass, url, out) {
     fs.writeFileSync(path.join(out, result.screenshot), Buffer.from(shot.data, "base64"));
     await cdp.detach();
   } catch (e) {
-    result.pageErrors.push(`The check could not finish: ${String(e.message || e).slice(0, 300)}`);
+    if (!over) result.pageErrors.push(`The check could not finish: ${String(e.message || e).slice(0, 300)}`);
   }
-  await context.close();
+  clearTimeout(limit);
+  stage("done");
+  result.stages = stages;
+  if (over) {
+    const [slowest, spent] = Object.entries(stages).sort((a, b) => b[1] - a[1])[0];
+    result.timeout = `${pass.id} ran past the limit of ${maxPassSeconds} seconds (qa.maxPassSeconds). Slowest stage: ${slowest}, ${spent} seconds.`;
+  }
+  await context.close().catch(() => {});
   result.seconds = Math.round((Date.now() - began) / 100) / 10;
 
   result.failures = [
+    ...(result.timeout ? [result.timeout] : []),
     ...result.pageErrors.map((e) => `page error: ${e}`),
     ...(result.overflowPx > MAX_OVERFLOW ? [`sideways overflow of ${result.overflowPx}px`] : []),
     ...result.hidden.map((h) => `hidden with reduced motion: <${h.tag}> "${h.text}" (${h.why})`),
@@ -339,6 +388,7 @@ async function runPass(browser, pass, url, out) {
   // The same faults, each with the block it sits in ("page" when it is in none).
   const wideBlocks = [...new Set(result.wide.map((w) => w.block))];
   result.problems = [
+    ...(result.timeout ? [{ kind: "timeout", block: "page", text: result.timeout }] : []),
     ...result.pageErrors.map((e) => ({ kind: "page-error", block: "page", text: `page error: ${e}` })),
     ...(result.overflowPx > MAX_OVERFLOW
       ? (wideBlocks.length ? wideBlocks : ["page"]).map((block) => ({
@@ -372,14 +422,28 @@ export async function runGate({ url, out, site = "" }) {
     { id: "iphone13-reduce", reduce: true, scale: 3, context: { ...phone, reducedMotion: "reduce" } },
   ];
 
+  // The passes run side by side, qa.parallel at a time. Each has its own context and its
+  // own paused clock, so one cannot change what another draws.
+  // QA_LEGACY=1 is for measuring only: the Phase 4 order (full settle, then freeze) with
+  // one pass at a time, to compare run times. Never use it for a real QA run.
+  const legacy = process.env.QA_LEGACY === "1";
+  const config = qaConfig();
+  const began = Date.now();
   const browser = await chromium.launch();
-  const results = [];
+  const results = new Array(passes.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < passes.length) {
+      const n = next++;
+      results[n] = await runPass(browser, passes[n], url, out, { maxPassSeconds: config.maxPassSeconds, legacy });
+    }
+  };
   try {
-    for (const pass of passes) results.push(await runPass(browser, pass, url, out));
+    await Promise.all(Array.from({ length: legacy ? 1 : config.parallel }, worker));
   } finally {
     await browser.close();
   }
-  const report = { site, url, checked: new Date().toISOString(), lock: site ? lockPrint(site) : "", pass: results.every((r) => r.pass), passes: results };
+  const report = { site, url, checked: new Date().toISOString(), lock: site ? lockPrint(site) : "", pass: results.every((r) => r.pass), seconds: Math.round((Date.now() - began) / 100) / 10, passes: results };
   writeJson(path.join(out, "report.json"), report);
   return report;
 }
@@ -461,9 +525,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
 
   if (report.error) console.log(`FAIL  ${report.error}`);
   for (const p of report.passes) {
-    console.log(`${p.pass ? "pass" : "FAIL"}  ${p.id}  ${p.seconds ?? "?"}s, overflow ${p.overflowPx}px, ${p.consoleErrors.length} console errors, ${p.failedRequests.length} failed requests`);
+    console.log(`${p.pass ? "pass" : "FAIL"}  ${p.id}  ${p.seconds ?? "?"}s (${Object.entries(p.stages ?? {}).map(([k, v]) => `${k} ${v}`).join(", ")}), overflow ${p.overflowPx}px, ${p.consoleErrors.length} console errors, ${p.failedRequests.length} failed requests`);
     for (const f of p.failures) console.log(`      ${f}`);
   }
+  if (report.seconds) console.log(`whole run ${report.seconds}s`);
   console.log(report.pass ? "\nQA gate: pass" : "\nQA gate: FAIL");
   process.exit(report.pass ? 0 : 1);
 }

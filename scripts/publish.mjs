@@ -4,8 +4,8 @@
 //
 // It refuses, with a non-zero exit code, unless all of these hold:
 //   1. --confirm is given.
-//   2. The latest QA report (sites/<name>/.studio-build/qa/report.json) passed, and the
-//      site's source has not changed since.
+//   2. The latest QA report (sites/<name>/.studio-build/qa/report.json) passed, is not
+//      marked stale by a rollback, and the site's source has not changed since.
 //   3. placeholders.json exists, every entry is "resolved", and no [CLIENT: ...] marker is
 //      left in the source.
 //   4. review.json says "approved", with the time of the approval.
@@ -48,6 +48,8 @@ if (!config || typeof config.indexable !== "boolean") {
 const report = readJson(path.join(buildDir(name), "qa", "report.json"));
 if (!report) {
   reasons.push(`There is no QA report. Run: npm run qa -- ${name}`);
+} else if (report.stale) {
+  reasons.push(`QA is out of date. ${report.stale.reason ?? ""} Run: npm run qa -- ${name}`);
 } else if (report.pass !== true) {
   reasons.push(`The latest QA report failed. Fix the site, then run: npm run qa -- ${name}`);
 } else {

@@ -2,6 +2,8 @@
 //   npm run migrate -- <name>             do it
 //   npm run migrate -- <name> --dry-run   say what it would do, change nothing
 //   npm run migrate -- <name> --sync-blocks   then replace motion/ with the studio's blocks
+//   npm run migrate -- <name> --sync-blocks --add-packages   also add the packages the
+//                                             template lists and the site does not
 //
 // It adds only what is missing:
 //   site.config.json   { "indexable": false }
@@ -13,6 +15,9 @@
 // page, the CSS or the brief. The blocks change only with --sync-blocks, which does what
 // `npm run sync-blocks` does and takes its own pair of snapshots (pre-sync, post-sync), so
 // it can be rolled back alone: npm run rollback -- <name> --to pre-sync
+// With --add-packages the missing entries go into the site's package.json at the
+// template's versions, inside the same pair of snapshots. Nothing is ever installed here:
+// the script prints the one command to run.
 import fs from "node:fs";
 import path from "node:path";
 import { head, readJson, root, siteDir, snapshot, validName, writeJson } from "./lib.mjs";
@@ -22,12 +27,15 @@ const args = process.argv.slice(2);
 const name = args.find((a) => !a.startsWith("--"));
 const dry = args.includes("--dry-run");
 const withSync = args.includes("--sync-blocks");
+const addPackages = args.includes("--add-packages");
+const INSTALL = "npm install";
 
 const fail = (message) => {
   console.error(message);
   process.exit(1);
 };
 if (!validName(name) || !fs.existsSync(path.join(siteDir(name), "package.json"))) fail("Give an existing site: npm run migrate -- <name> [--dry-run]");
+if (addPackages && !withSync) fail("--add-packages goes with --sync-blocks: the packages are the ones the studio's blocks need.");
 
 const dir = siteDir(name);
 const template = path.join(root, "template");
@@ -123,12 +131,14 @@ const syncList = [
   ...ours.filter((p) => theirs.has(p) && !same(path.join(studioMotion, p), path.join(siteMotion, p))).map((p) => `replace motion/${p}`),
   ...[...theirs].filter((p) => !ours.includes(p)).map((p) => `remove motion/${p} (not in the studio)`),
 ].sort();
+let lacking = [];
+const wanted = readJson(path.join(template, "package.json"), {})?.dependencies ?? {};
 if (withSync) {
   // A block may import a package the older site does not list. Nothing is installed here.
   const need = Object.keys(readJson(path.join(template, "package.json"), {})?.dependencies ?? {});
   const has = { ...readJson(path.join(dir, "package.json"), {})?.dependencies, ...readJson(path.join(dir, "package.json"), {})?.devDependencies };
-  const lacking = need.filter((p) => !(p in has));
-  if (lacking.length) warnings.push(`The site's package.json does not list ${lacking.join(", ")}, which the template lists for the blocks. Nothing is installed by this script.`);
+  lacking = need.filter((p) => !(p in has));
+  if (lacking.length && !addPackages) warnings.push(`The site's package.json does not list ${lacking.join(", ")}, which the template lists for the blocks. Add them with --add-packages. Nothing is installed by this script.`);
 } else if (!fs.existsSync(path.join(dir, "motion", "slots.json"))) {
   warnings.push("Its motion/ folder is older than the studio's (no slots.json, no data-block). Block targeting on the review page needs `npm run sync-blocks`, which this script runs only with --sync-blocks.");
 }
@@ -141,12 +151,19 @@ if (withSync) {
   else console.log(`  sync-blocks ${dry ? "would" : "will"} change ${syncList.length} file${syncList.length === 1 ? "" : "s"} in motion/:`);
   for (const line of syncList) console.log(`    ${dry ? "would" : "will"} ${line}`);
 }
+const doPackages = withSync && addPackages && lacking.length > 0;
+if (withSync && addPackages) {
+  if (!lacking.length) console.log("  add-packages: package.json already lists every package the template lists.");
+  else console.log(`  add-packages ${dry ? "would" : "will"} add ${lacking.length} entr${lacking.length === 1 ? "y" : "ies"} to package.json, at the template's versions:`);
+  for (const p of lacking) console.log(`    ${dry ? "would" : "will"} add "${p}": "${wanted[p]}"`);
+  if (lacking.length) console.log(`    No install is run. Afterwards, run it yourself in motion-studio: ${INSTALL}`);
+}
 for (const warning of warnings) console.log(`  note: ${warning}`);
 if (dry) {
   console.log("Nothing was changed.");
   process.exit(0);
 }
-const doSync = withSync && syncList.length > 0;
+const doSync = withSync && (syncList.length > 0 || doPackages);
 if (!steps.length && !doSync) process.exit(0);
 
 if (steps.length) {
@@ -162,10 +179,24 @@ if (doSync) {
   const pre = snapshot("pre-sync", name);
   if (pre) fail(`No pre-sync snapshot could be made, so the blocks were not changed: ${pre}`);
   const before = head();
-  fs.rmSync(siteMotion, { recursive: true, force: true });
-  fs.cpSync(studioMotion, siteMotion, { recursive: true });
+  if (syncList.length) {
+    fs.rmSync(siteMotion, { recursive: true, force: true });
+    fs.cpSync(studioMotion, siteMotion, { recursive: true });
+  }
+  if (doPackages) {
+    // Only the "dependencies" key changes. Its entries are kept in name order, as npm writes them.
+    const packageFile = path.join(dir, "package.json");
+    const text = fs.readFileSync(packageFile, "utf8");
+    const pkg = JSON.parse(text);
+    const merged = { ...pkg.dependencies };
+    for (const p of lacking) merged[p] = wanted[p];
+    pkg.dependencies = Object.fromEntries(Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+    const eol = text.includes("\r\n") ? "\r\n" : "\n";
+    fs.writeFileSync(packageFile, (JSON.stringify(pkg, null, 2) + "\n").replace(/\n/g, eol));
+  }
   const post = snapshot("post-sync", name);
   if (post) console.log(`  note: no post-sync snapshot: ${post}`);
-  console.log(`Blocks synced. Snapshots: ${before.slice(0, 7)} (before), ${head().slice(0, 7)} (after). Undo: npm run rollback -- ${name} --to pre-sync`);
+  console.log(`${syncList.length ? "Blocks synced" : "Packages added"}. Snapshots: ${before.slice(0, 7)} (before), ${head().slice(0, 7)} (after). Undo: npm run rollback -- ${name} --to pre-sync`);
 }
-console.log(`Now run: npm run qa -- ${name}`);
+if (doPackages) console.log(`Added to package.json: ${lacking.join(", ")}. Nothing was installed. Now run: ${INSTALL}`);
+console.log(`${doPackages ? "Then" : "Now"} run: npm run qa -- ${name}`);

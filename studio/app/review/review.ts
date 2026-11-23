@@ -12,7 +12,7 @@ export type Note = { id: string; pass: string; x: number; y: number; text: strin
 export type Placeholder = { id: string; block: string; need: string; status: string; resolvedBy?: string; resolvedAt?: string; source?: { file: string; importedAt: string } };
 export type BlockBox = { block: string; x: number; y: number; w: number; h: number };
 export type QaPass = { id: string; pass: boolean; failures?: string[]; screenshot: string; blocks?: BlockBox[] };
-export type Run = { kind?: string; job?: string; state: string; reason?: string; qaPass: boolean | null; cost: number; duration: number; turns: number; finished: string };
+export type Run = { kind?: string; job?: string; state: string; reason?: string; qaPass: boolean | null; cost: number; costReported?: boolean; costEstimated?: number; answers?: number; toolResults?: number; duration: number; turns: number; finished: string };
 export type Change = { file: string; block: string; lines: string; inScope: boolean; why: string };
 
 export type ReviewState = {
@@ -25,15 +25,17 @@ export type ReviewState = {
     approvals: { ts: string; action: string }[];
     fixJobs: { id: string; ts: string; state: string; flagged?: string[] }[];
   };
-  qa: { pass: boolean; checked?: string; error?: string; passes?: QaPass[] } | null;
+  qa: { pass: boolean; checked?: string; error?: string; stale?: { since: string; reason: string }; passes?: QaPass[] } | null;
   problems: { pass: string; kind: string; block: string; text: string }[];
   placeholders: Placeholder[];
   blocksUsed: string[];
   history: Run[];
   totalCost: number;
+  /** Estimated cost of the runs that were cut off and reported none. */
+  totalEstimated: number;
   diff: { base: string; files: { file: string; added: number; removed: number }[]; error: string };
-  gates: { qaPass: boolean; openPlaceholders: number; openNotes: number; reasons: string[]; canApprove: boolean };
-  job: { kind?: string; state: string; phase: string; turns: number; cost: number; last: string; reason?: string; limits?: { maxTurns: number; maxCostUsd: number; maxMinutes: number } } | null;
+  gates: { qaPass: boolean; qaStale?: boolean; openPlaceholders: number; openNotes: number; reasons: string[]; canApprove: boolean };
+  job: { kind?: string; state: string; phase: string; turns: number; answers?: number; toolResults?: number; cost: number; costEstimated?: number; last: string; reason?: string; limits?: { maxTurns: number; maxCostUsd: number; maxMinutes: number } } | null;
   jobRunning: boolean;
   scope: { job: string; flagged: string[]; changes: Change[]; outside: Change[]; warning: boolean; limits: string; visual?: Visual | null; visualWarnings?: { pass: string; block: string; key: string; share: number; why: string }[] } | null;
 };

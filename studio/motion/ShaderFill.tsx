@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { GodRays, GrainGradient, MeshGradient, SmokeRing } from "@paper-design/shaders-react";
-import { useReducedMotion } from "./core";
+import { useStill } from "./core";
 
 type Props = {
   /** Which picture: a soft colour mesh, a grainy wave, light rays, or a ring of smoke. */
@@ -20,7 +20,8 @@ type Props = {
   @paper-design/shaders-react, which are small (no 3D engine is loaded), so this is the
   cheap choice for a hero or a section background. It can be imported from the index.
 
-  It stops while off screen. Under reduced motion it holds one fixed frame.
+  It stops while off screen. Under reduced motion, and while the QA gate holds the page
+  still (useStill), it holds one fixed frame and draws nothing more.
 */
 export function ShaderFill({
   kind = "mesh",
@@ -29,7 +30,8 @@ export function ShaderFill({
   className = "absolute inset-0",
 }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
+  // True under reduced motion and while the QA gate holds the page still.
+  const still = useStill();
   const [inView, setInView] = useState(true);
 
   useEffect(() => {
@@ -42,7 +44,7 @@ export function ShaderFill({
 
   const [ground, main, highlight] = colors;
   const shared = {
-    speed: reduced || !inView ? 0 : speed,
+    speed: still || !inView ? 0 : speed,
     // A fixed starting point, so the still frame is a finished picture.
     frame: 6000,
     maxPixelCount: 1920 * 1080,

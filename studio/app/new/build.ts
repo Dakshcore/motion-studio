@@ -46,7 +46,12 @@ export type BuildStatus = {
   /** Number of actions (file reads, edits, commands) so far. */
   steps: number;
   turns: number;
+  /** Model answers and tool results so far. maxTurns limits the tool results. */
+  answers: number;
+  toolResults: number;
   cost: number;
+  /** Cost worked out from the tokens in the log. The only figure for a run that was cut off. */
+  costEstimated: number;
   /** The latest action, in plain words. */
   last: string;
   /** Claude's closing summary, when done. */
@@ -83,7 +88,10 @@ export function readBuild(name: string): BuildStatus {
     phase: "",
     steps: 0,
     turns: 0,
+    answers: 0,
+    toolResults: 0,
     cost: 0,
+    costEstimated: 0,
     last: "",
     summary: "",
     reason: "",
@@ -107,7 +115,10 @@ export function readBuild(name: string): BuildStatus {
   status.phase = String(file.phase ?? "");
   status.steps = Number(file.steps) || 0;
   status.turns = Number(file.turns) || 0;
+  status.answers = Number(file.answers) || 0;
+  status.toolResults = Number(file.toolResults) || 0;
   status.cost = Number(file.cost) || 0;
+  status.costEstimated = Number(file.costEstimated) || 0;
   status.last = String(file.last ?? "");
   status.summary = String(file.summary ?? "");
   status.reason = String(file.reason ?? "");

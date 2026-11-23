@@ -41,13 +41,21 @@ async function compareInPage({ before, after, boxes, tolerance, threshold, moveP
       img.src = src;
     });
   const [a, b] = await Promise.all([load(before), load(after)]);
-  const rect = (img, box) =>
-    box && {
+  // Cut by the box in CSS pixels when the report has it (Phase 5 on): the same block then
+  // lands on the same pixels whatever the page height. Older reports only have percentages.
+  const rect = (img, box) => {
+    if (!box) return box;
+    if (box.px && box.px.page > 0) {
+      const s = img.naturalWidth / box.px.page;
+      return { x: Math.round(box.px.x * s), y: Math.round(box.px.y * s), w: Math.round(box.px.w * s), h: Math.round(box.px.h * s) };
+    }
+    return {
       x: Math.round((box.x / 100) * img.naturalWidth),
       y: Math.round((box.y / 100) * img.naturalHeight),
       w: Math.round((box.w / 100) * img.naturalWidth),
       h: Math.round((box.h / 100) * img.naturalHeight),
     };
+  };
   const cut = (img, r, w, h, scale) => {
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(w * scale));

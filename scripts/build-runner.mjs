@@ -19,7 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { spawn } from "node:child_process";
-import { alive, buildConfig, buildDir, cleanEnv, dirtyOutside, head, killTree, readJson, root, siteDir, snapshot, validName, writeJson } from "./lib.mjs";
+import { alive, buildConfig, buildDir, cleanEnv, dirtyOutside, head, killTree, readJson, root, siteDir, snapshot, validName, writeJson, tokenCounter } from "./lib.mjs";
 import { activeJob, enqueue, ensureWorker, markFinished, markRunning, myTurn } from "./queue.mjs";
 import { syncPlaceholders } from "./placeholders.mjs";
 import { qaSite } from "./qa-check.mjs";
@@ -112,8 +112,13 @@ if (args.includes("--detach")) {
     updated: job.queuedAt,
     limits: { maxTurns: limits.maxTurns, maxCostUsd: limits.maxCostUsd, maxMinutes: limits.maxMinutes },
     turns: 0,
+    answers: 0,
+    toolResults: 0,
     steps: 0,
     cost: 0,
+    costReported: false,
+    costEstimated: 0,
+    tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
     last: "Waiting for its turn",
     summary: "",
     reason: "",
@@ -156,8 +161,13 @@ const status = {
   updated: started.toISOString(),
   limits: { maxTurns: config.maxTurns, maxCostUsd: config.maxCostUsd, maxMinutes: config.maxMinutes },
   turns: 0,
+  answers: 0,
+  toolResults: 0,
   steps: 0,
   cost: 0,
+  costReported: false,
+  costEstimated: 0,
+  tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
   last: "Waiting for its turn",
   summary: "",
   reason: "",
@@ -197,7 +207,8 @@ function runClaude() {
         `claude -p --model ${config.model} --permission-mode acceptEdits`,
         `--settings "${locks}"`,
         `--max-budget-usd ${config.maxCostUsd}`,
-        "--output-format stream-json --verbose",
+        // Partial messages carry the token count of each answer as it ends (message_delta).
+        "--output-format stream-json --verbose --include-partial-messages",
         "--allowedTools",
         ...TOOLS.map((t) => `"${t}"`),
       ].join(" ");
@@ -220,17 +231,29 @@ function runClaude() {
     child.stdin.on("error", () => {});
     child.stdin.end(fixJob ? fixPrompt(name, fs.readFileSync(fixBriefFile, "utf8")) : prompt(name));
 
+    // Tokens, model answers and the cost estimate, from the events of the log.
+    const counter = tokenCounter(config.model);
+
     readline.createInterface({ input: child.stdout }).on("line", (line) => {
-      log.write(line + "\n");
-      // Lines still in the pipe after the stop are logged but not counted, so the turn
-      // count never passes the limit.
-      if (end.over) return;
       let event;
       try {
         event = JSON.parse(line);
       } catch {
+        log.write(line + "\n");
         return;
       }
+      // The text of an answer arrives a second time in small pieces. Those are left out
+      // of the log: the whole message follows, and the pieces carry no token counts.
+      const piece = event.type === "stream_event" ? String(event.event?.type ?? "") : "";
+      if (!piece.startsWith("content_block") && piece !== "ping") log.write(line + "\n");
+      // Lines still in the pipe after the stop are logged but not counted, so the turn
+      // count never passes the limit.
+      if (end.over) return;
+      counter.feed(event);
+      const counted = counter.totals();
+      status.tokens = counted.tokens;
+      status.answers = counted.answers;
+      status.costEstimated = counted.costEstimated;
       if (event.type === "assistant" && Array.isArray(event.message?.content)) {
         for (const part of event.message.content) {
           if (part.type === "tool_use" && part.name) {
@@ -239,14 +262,22 @@ function runClaude() {
           }
         }
       }
-      // One turn is one answer from the model: the first, then one after each tool result.
-      if (event.type === "user") status.turns += 1;
+      // maxTurns limits tool results, plus one for the opening answer. That is also what
+      // the agent reports as num_turns. One model answer can ask for several tools, so
+      // the answers are counted on their own (status.answers).
+      if (event.type === "user") {
+        status.toolResults += 1;
+        status.turns += 1;
+      }
       if (event.type === "result") {
         end.result = event;
-        if (typeof event.total_cost_usd === "number") status.cost = event.total_cost_usd;
+        if (typeof event.total_cost_usd === "number") {
+          status.cost = event.total_cost_usd;
+          status.costReported = true;
+        }
         if (typeof event.num_turns === "number") status.turns = event.num_turns;
       }
-      if (status.turns + 1 > config.maxTurns && !end.result) stop(`It used more than ${config.maxTurns} turns.`);
+      if (status.turns + 1 > config.maxTurns && !end.result) stop(`It reached the limit of ${config.maxTurns} tool results (maxTurns).`);
       save(false);
     });
 
@@ -364,6 +395,11 @@ try {
     placeholders,
     qaPass: status.qaPass,
     cost: status.cost,
+    costReported: status.costReported,
+    costEstimated: status.costEstimated,
+    tokens: status.tokens,
+    answers: status.answers,
+    toolResults: status.toolResults,
     duration: Math.round((Date.now() - started.getTime()) / 1000),
     turns: status.turns,
     finished: new Date().toISOString(),

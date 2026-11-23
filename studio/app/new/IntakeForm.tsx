@@ -79,7 +79,10 @@ type Build = {
   phase: string;
   steps: number;
   turns: number;
+  answers: number;
+  toolResults: number;
   cost: number;
+  costEstimated: number;
   last: string;
   summary: string;
   reason: string;
@@ -184,11 +187,11 @@ function BuildProgress({ name, port }: { name: string; port?: string }) {
               <code className="font-mono text-[14px] text-ink">npm run build:stop</code> in motion-studio.
             </p>
             <p className="mt-4 font-mono text-[14px] text-ink">
-              {build?.steps ?? 0} steps / {build?.turns ?? 0} turns / {minutes} min / {build?.last || "Starting Claude Code"}
+              {build?.answers ?? 0} model answers / {build?.toolResults ?? 0} tool results / about {(build?.costEstimated ?? 0).toFixed(2)} US dollars / {minutes} min / {build?.last || "Starting Claude Code"}
             </p>
             {build?.limits ? (
               <p className="mt-2 font-mono text-[13px]">
-                Limits: {build.limits.maxTurns} turns, {build.limits.maxCostUsd} US dollars, {build.limits.maxMinutes} minutes.
+                Limits: {build.limits.maxTurns} tool results, {build.limits.maxCostUsd} US dollars, {build.limits.maxMinutes} minutes.
               </p>
             ) : null}
           </>
@@ -200,7 +203,8 @@ function BuildProgress({ name, port }: { name: string; port?: string }) {
               before a client sees it. Nothing is public until you publish it, and it is hidden from search engines until then.
             </p>
             <p className="mt-4 font-mono text-[14px] text-ink">
-              {build?.turns ?? 0} turns / {(build?.cost ?? 0).toFixed(2)} US dollars / {build?.placeholders.open ?? 0} of{" "}
+              {build?.answers ?? 0} model answers / {build?.toolResults ?? 0} tool results / {(build?.cost ?? 0).toFixed(2)} US dollars reported,{" "}
+              {(build?.costEstimated ?? 0).toFixed(2)} estimated / {build?.placeholders.open ?? 0} of{" "}
               {build?.placeholders.total ?? 0} client answers still open
             </p>
             <p className="mt-4">

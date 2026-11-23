@@ -105,8 +105,10 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
         <div className="mt-5 md:col-span-9 md:mt-0">
           {jobRunning && state.job ? (
             <p className="mb-5 border border-accent px-4 py-3 text-[15px] leading-[1.45]" data-job="running">
-              A {state.job.kind === "fix" ? "fix pass" : "build"} is running ({state.job.phase}). Turn {state.job.turns}
-              {state.job.limits ? ` of ${state.job.limits.maxTurns}` : ""}, {money(state.job.cost)}. {state.job.last}
+              A {state.job.kind === "fix" ? "fix pass" : "build"} is running ({state.job.phase}). Tool result{" "}
+              {state.job.toolResults ?? state.job.turns}
+              {state.job.limits ? ` of ${state.job.limits.maxTurns}` : ""}, {state.job.answers ?? 0} model answers, about{" "}
+              {money(state.job.costEstimated ?? 0)} so far. {state.job.last}
             </p>
           ) : null}
           <div className="flex flex-wrap gap-3">
@@ -143,7 +145,13 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
       </section>
 
       {/* ---------------------------------------------------------- screenshots and notes */}
-      <Section title="QA screenshots" count={state.qa ? (state.qa.pass ? "QA passed" : "QA failed") : "No QA report"}>
+      <Section title="QA screenshots" count={state.qa ? (state.qa.stale ? "QA is out of date" : state.qa.pass ? "QA passed" : "QA failed") : "No QA report"}>
+        {state.qa?.stale ? (
+          <p className="mb-4 border border-accent px-4 py-3 text-[15px] leading-[1.45]" data-qa-stale>
+            QA is out of date. {state.qa.stale.reason} The screenshots below show the site as it was before. Run{" "}
+            <code className="font-mono text-[14px]">npm run qa -- {state.name}</code>.
+          </p>
+        ) : null}
         {state.qa?.error ? <p className="mb-4 text-[15px] text-accent">{state.qa.error}</p> : null}
         {passes.length === 0 ? (
           <p className="text-[15px] text-muted">There are no screenshots yet. Run npm run qa for this site.</p>
@@ -432,15 +440,15 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
       ) : null}
 
       {/* ---------------------------------------------------------- history and cost */}
-      <Section title="Build history" count={`Total ${money(state.totalCost)}`}>
+      <Section title="Build history" count={`Reported ${money(state.totalCost)}, estimated for cut-off runs ${money(state.totalEstimated ?? 0)}`}>
         {state.history.length === 0 ? (
           <p className="text-[15px] text-muted">No recorded runs.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[36rem] text-left font-mono text-[13px]" data-history>
+            <table className="w-full min-w-[48rem] text-left font-mono text-[13px]" data-history>
               <thead className="text-muted">
                 <tr>
-                  {["Finished", "Kind", "State", "Turns", "Seconds", "QA", "Cost"].map((h) => (
+                  {["Finished", "Kind", "State", "Model answers", "Tool results", "Seconds", "QA", "Cost reported", "Cost estimated"].map((h) => (
                     <th key={h} className="border-b border-line py-2 pr-4 font-normal">
                       {h}
                     </th>
@@ -453,20 +461,31 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
                     <td className="border-b border-line py-2 pr-4">{when(r.finished)}</td>
                     <td className="border-b border-line py-2 pr-4">{r.kind ?? "build"}</td>
                     <td className="border-b border-line py-2 pr-4">{r.state}</td>
-                    <td className="border-b border-line py-2 pr-4">{r.turns}</td>
+                    <td className="border-b border-line py-2 pr-4" data-answers={r.answers ?? ""}>
+                      {r.answers ?? "not recorded"}
+                    </td>
+                    <td className="border-b border-line py-2 pr-4" data-tool-results={r.toolResults ?? ""}>
+                      {r.toolResults ?? Math.max(0, r.turns - 1)}
+                    </td>
                     <td className="border-b border-line py-2 pr-4">{r.duration}</td>
                     <td className="border-b border-line py-2 pr-4">{r.qaPass === null ? "not run" : r.qaPass ? "pass" : "fail"}</td>
                     <td className="border-b border-line py-2 pr-4" data-cost={r.cost}>
-                      {money(r.cost ?? 0)}
+                      {r.costReported === false ? "none" : money(r.cost ?? 0)}
+                    </td>
+                    <td className="border-b border-line py-2 pr-4" data-cost-estimated={r.costEstimated ?? ""}>
+                      {typeof r.costEstimated === "number" ? money(r.costEstimated) : "not recorded"}
                     </td>
                   </tr>
                 ))}
                 <tr>
-                  <td colSpan={6} className="py-2 pr-4 text-muted">
-                    Total
+                  <td colSpan={7} className="py-2 pr-4 text-muted">
+                    Total. The estimate counts only runs that were cut off and reported no cost.
                   </td>
                   <td className="py-2 pr-4" data-total-cost={state.totalCost}>
                     {money(state.totalCost)}
+                  </td>
+                  <td className="py-2 pr-4" data-total-estimated={state.totalEstimated ?? 0}>
+                    {money(state.totalEstimated ?? 0)}
                   </td>
                 </tr>
               </tbody>

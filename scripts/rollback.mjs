@@ -6,11 +6,18 @@
 // Only sites/<name> is restored. Everything else in the repository, committed or not, is
 // left as it is. History is not rewritten: the state before the rollback is committed as
 // "pre-rollback" and the restored state as "post-rollback", so a rollback can be undone
-// by hand from the log. The build folder (.studio-build) is not in git and is not touched,
-// so the QA report is older than the source afterwards: run `npm run qa` again.
+// by hand from the log.
+//
+// After a rollback the records no longer describe the files, so they are put right:
+//   - the QA report is marked stale (publish and approve refuse it until a new QA run),
+//   - the scope report of the last fix is removed,
+//   - review.json is kept as it was before the rollback, not restored: notes and history
+//     are a record of the review, not part of the site. An approved or published site
+//     goes back to "in-review", with a history entry.
 import fs from "node:fs";
 import path from "node:path";
-import { dirtyOutside, git, head, siteDir, snapshot, validName } from "./lib.mjs";
+import { buildDir, dirtyOutside, git, head, readJson, siteDir, snapshot, validName, writeJson } from "./lib.mjs";
+import { readReview, setStatus } from "./review-lib.mjs";
 import { activeJob } from "./queue.mjs";
 
 const args = process.argv.slice(2);
@@ -52,10 +59,34 @@ const outside = dirtyOutside(name);
 const pre = snapshot("pre-rollback", name);
 if (pre) fail(`No snapshot could be made, so nothing was changed: ${pre}`);
 const before = head();
+const reviewFile = path.join(siteDir(name), "review.json");
+const reviewBefore = fs.existsSync(reviewFile) ? fs.readFileSync(reviewFile) : null;
 // With a source, restore also removes tracked files the snapshot does not have. The
 // pre-rollback snapshot has just made every file of the folder tracked.
 const restore = git("restore", `--source=${target}`, "--staged", "--worktree", "--", site);
 if (restore.status !== 0) fail(`git restore failed, nothing was committed: ${(restore.stderr || "").trim()}`);
+// The records, before the post-rollback snapshot so that it holds the true review state.
+const what = subject.slice(0, 1).join("") || "a snapshot";
+if (reviewBefore) {
+  fs.writeFileSync(reviewFile, reviewBefore);
+  const status = readReview(name).status;
+  if (status === "approved" || status === "published") {
+    setStatus(name, "in-review", `rollback to ${what} (was ${status})`);
+    console.log(`  The site was ${status}. It is back in review.`);
+  }
+}
+const reportFile = path.join(buildDir(name), "qa", "report.json");
+const report = readJson(reportFile);
+if (report) {
+  writeJson(reportFile, { ...report, stale: { since: new Date().toISOString(), reason: `The site was rolled back to ${what} (${target.slice(0, 7)}) after this report.` } });
+  console.log("  The QA report is marked out of date.");
+}
+for (const old of ["scope-report.json", "scope-visual"]) {
+  if (fs.existsSync(path.join(buildDir(name), old))) {
+    fs.rmSync(path.join(buildDir(name), old), { recursive: true, force: true });
+    console.log(`  Removed ${old}: it described the fix that was rolled back.`);
+  }
+}
 const post = snapshot("post-rollback", name);
 if (post) console.log(`  note: no post-rollback snapshot: ${post}`);
 console.log(`Done. Snapshots: ${before.slice(0, 7)} (before), ${head().slice(0, 7)} (after).`);

@@ -23,9 +23,9 @@ A private workspace for building motion-heavy client sites. Nothing here is publ
 - `npm run migrate -- <name> [--dry-run]`: give a site made before the publish gate its `site.config.json`, `placeholders.json`, `review.json` and the layout and robots wiring. It never changes page content.
 - `npm run content-request -- <name>`: write `sites/<name>/.studio-build/content-request/content-request.html`, one offline file to send to the client. It lists every open placeholder and saves `answers.json`.
 - `npm run content-import -- <name> <answers.json>`: check the answers and add them to `brief.md` and the review notes. It does not edit the site source. A fix pass does.
-- `npm run rollback -- <name> [--to pre-build|pre-fix|pre-migrate|pre-sync] [--dry-run]`: put one site's folder back to a snapshot. Nothing outside `sites/<name>` is touched. Run `npm run qa` afterwards.
+- `npm run rollback -- <name> [--to pre-build|pre-fix|pre-migrate|pre-sync] [--dry-run]`: put one site's folder back to a snapshot. Nothing outside `sites/<name>` is touched. It marks the QA report out of date, so run `npm run qa` afterwards (see Phase 5).
 - `npm run queue -- prune [--dry-run]`: remove finished jobs older than `queue.pruneDays` (in `studio/build-config.json`) and finished jobs of deleted sites. Queued and running jobs are never removed. `npm run queue -- list` prints the queue.
-- `npm run migrate -- <name> --sync-blocks`: migrate, then replace `motion/` with the studio's blocks under its own `pre-sync` and `post-sync` snapshots. With `--dry-run` it lists the files it would change.
+- `npm run migrate -- <name> --sync-blocks`: migrate, then replace `motion/` with the studio's blocks under its own `pre-sync` and `post-sync` snapshots. With `--dry-run` it lists the files it would change. It also lists the packages the template has and the site's `package.json` does not. Add `--add-packages` to write them in at the template's versions, inside the same snapshots. It never installs: it prints `npm install` for you to run.
 
 ## Safety rules (Phase 1)
 
@@ -50,7 +50,7 @@ A private workspace for building motion-heavy client sites. Nothing here is publ
 - Client content comes in through `content-request` and `content-import` only. The import refuses unknown ids, empty answers and a file for another site. Imported text lands in `brief.md` under "Client answers" and as one review note per answer. A placeholder entry then carries `source: { file, importedAt }`.
 - `studio/queue.json` holds the jobs: `{ id, site, kind, state, queuedAt, startedAt, finishedAt }`. States: queued, running, done, failed, failed-budget, stopped, cancelled. `scripts/queue.mjs` owns the file. A queued job needs no process, so it survives a restart. A job left "running" with a dead process is marked "stopped" at the next read, and the next job starts. The studio home page shows the queue.
 - The scope report has two halves, both advice. Source: each changed line is given to the JSX element of its block, read with the TypeScript compiler, as a path (`Outer > Inner`). Visual: `scripts/visual-diff.mjs` compares each block's box in the QA screenshots from before the fix (`.studio-build/qa-pre`) and after it. Limits are the `scope` key of `studio/build-config.json`: `visualThreshold`, `pixelTolerance`, `movePx`, `animatedBlocks`.
-- A block whose picture is not repeatable must be listed in `scope.animatedBlocks`, or every fix will warn about it. Since Phase 4 only `GlassScene` is listed. Measure a new canvas or video block with `scripts/fixtures/noise.mjs` before deciding.
+- A block whose picture is not repeatable must be listed in `scope.animatedBlocks`, or every fix will warn about it. Since Phase 5 the list is empty: `GlassScene` came off it once its film grain was pinned in the still frame (the grain pass kept its own clock, so the picture depended on when the first frame was drawn). Measure a new canvas or video block with `scripts/fixtures/noise.mjs` before deciding.
 
 ## Snapshots, stable screenshots and pruning (Phase 4)
 
@@ -59,6 +59,21 @@ A private workspace for building motion-heavy client sites. Nothing here is publ
 - `node scripts/fixtures/noise.mjs <name> [--runs N]` (or `--url <url> --out <folder>`) measures the screenshot noise: it runs the gate N times on an unchanged page and prints the largest changed-pixel share per block per pass. Use it before adding a block to, or taking one off, `scope.animatedBlocks`.
 - In the scope report each before/after pair has a `kind`: `pixels` (the block's own box) or `moved` (the same strip of the page from both screenshots, with the block outlined).
 - Publish also refuses when the root `package-lock.json` changed after the QA report. The report stores a print of the lockfile that leaves out other sites' entries, so making or deleting another site does not make a report stale.
+
+## Timing, cost and true records (Phase 5)
+
+- The QA report holds the time of the whole run (`seconds`) and, per pass, the seconds spent in each stage (`stages`: load, scroll, settle, freeze, capture). `npm run qa` prints them.
+- The four passes run side by side, each in its own browser context with its own paused clock. `qa.parallel` in `studio/build-config.json` sets how many at once (1 to 4). The freeze comes before the settle, so a canvas block is already still while the gate waits, and the settle ends early once the DOM has not changed for two steps of 500 ms.
+- `qa.maxPassSeconds` is the limit for one pass. A pass that runs over is cut off and fails with a message that names the pass and its slowest stage.
+- `ShaderFill` reads `useStill()` like the canvas blocks. A block that keeps drawing during the freeze makes every QA run slow, even when its picture is repeatable.
+- Every run records two counts: `answers` (model answers) and `toolResults`. `maxTurns` limits the tool results: a run is stopped when it has used `maxTurns` of them. The agent's own `num_turns` is the tool results plus one. One model answer can ask for several tools, so there are fewer answers than tool results.
+- Every run also records `costEstimated`: the token counts in its stream log (`log.jsonl`) at the prices in the `prices` key of `studio/build-config.json` (US dollars per million tokens; a key matches when the model's name contains it). `cost` is what the agent reported, and `costReported` is false for a run that was cut off (stop, turn limit, time limit) and so reported nothing. The review page shows both, and its total keeps them apart. Update `prices` when the model or its prices change.
+- A run stopped with `npm run build:stop` is written to the run history too, so its estimated cost is in the review page's total.
+- `node scripts/fixtures/cost-from-log.mjs <log.jsonl>` works out a run's cost from its log alone and prints it beside the reported cost. Use it to check the `prices` table against a finished run.
+- `scope.visualThreshold` is 0.005 (half a percent of a block's pixels). The noise floor measured in Phase 5 is exactly 0 and the smallest real change in the test cases is 43.58%, so the cases cannot tell 0.005 from 0.01; the lower one was kept.
+- Each block box in the QA report has `px`: the box in CSS pixels plus the page width. The visual check cuts by it. The percentages are kept for the review page and for reports made before Phase 5. Do not go back to cutting by percentage: two decimals is a step of nearly 2 px on a tall phone page, and unchanged blocks then warn after any fix that changes the page height.
+- `QA_LEGACY=1 npm run qa -- <name>` runs the Phase 4 gate (passes one after another, settle before freeze). It is for measuring the difference only.
+- A rollback puts the records right: it marks the QA report stale (`stale` in `report.json`), removes the scope report, keeps `review.json` as it was instead of restoring it, and sets an approved or published site back to `in-review` with a history entry. Approve and publish refuse a stale report. A new QA run clears it. After a rollback to `pre-build` the site is the bare template again (no `placeholders.json`), so it needs a new build, not only a new QA run.
 
 ## How a site gets made
 
@@ -92,6 +107,6 @@ Every clip needs a poster image (first frame as JPG) and no sound track.
 - 3D blocks are imported from their own file (`@/motion/ShaderHero`), never from the index, so three.js only ships on pages that use it. The 3D blocks are ShaderHero, ShardScene, GlassScene and BlobHero.
 - For a moving background, try `ShaderFill` first. It loads no 3D engine. Use GlassScene or BlobHero when the site needs a real 3D object, and only one of them per page.
 - GSAP plugins are registered once in `studio/motion/core.ts` (ScrollTrigger, SplitText, DrawSVG, MotionPath, ScrambleText, MorphSVG). Register a new plugin there, not in a block.
-- A site made before 2026-11-22 needs these in its `package.json` before `sync-blocks`: `@react-three/drei`, `@react-three/postprocessing`, `postprocessing`, `maath`, `three-custom-shader-material`, `@paper-design/shaders-react`. Copy the versions from `template/package.json`.
+- A site made before 2026-11-22 needs these in its `package.json` before `sync-blocks`: `@react-three/drei`, `@react-three/postprocessing`, `postprocessing`, `maath`, `three-custom-shader-material`, `@paper-design/shaders-react`. `npm run migrate -- <name> --sync-blocks --add-packages` adds them at the template's versions. Then run `npm install`.
 - Keep three.js at 0.187 until `postprocessing` supports a newer one.
 - This is Next.js 16. Read `node_modules/next/dist/docs/` before using an API you are unsure of.

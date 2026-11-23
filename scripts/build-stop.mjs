@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { alive, buildDir, killTree, readJson, root, validName, writeJson } from "./lib.mjs";
 import { cancelQueued, readQueue, stopRunning } from "./queue.mjs";
-import { readOnly, readReview, writeReview } from "./review-lib.mjs";
+import { appendHistory, readOnly, readReview, writeReview } from "./review-lib.mjs";
 
 const wanted = process.argv.slice(2).find((a) => !a.startsWith("--"));
 if (wanted && !validName(wanted)) {
@@ -60,18 +60,27 @@ for (const name of sites) {
   stopRunning(name, status.reason);
   closeFix(name, status.job);
   if (!fs.existsSync(path.join(dir, "result.json"))) {
-    writeJson(path.join(dir, "result.json"), {
+    const result = {
       site: name,
+      kind: status.kind ?? "build",
       state: "stopped",
       reason: status.reason,
       blocksUsed: [],
       placeholders: readJson(path.join(root, "sites", name, "placeholders.json"), []),
       qaPass: null,
       cost: status.cost ?? 0,
+      costReported: false,
+      costEstimated: status.costEstimated ?? 0,
+      tokens: status.tokens ?? null,
+      answers: status.answers ?? 0,
+      toolResults: status.toolResults ?? 0,
       duration: Math.round((Date.now() - Date.parse(status.started)) / 1000),
       turns: status.turns ?? 0,
       finished: new Date().toISOString(),
-    });
+    };
+    writeJson(path.join(dir, "result.json"), result);
+    // The run history too, so the review page counts the estimated cost of a stopped run.
+    appendHistory(name, result);
   }
   stopped += 1;
   console.log(`Stopped the build of ${name}.`);

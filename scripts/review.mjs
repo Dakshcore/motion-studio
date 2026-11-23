@@ -63,6 +63,8 @@ function state() {
     blocksUsed: scan(dir).blocksUsed,
     history: runs,
     totalCost: runs.reduce((sum, r) => sum + (typeof r.cost === "number" ? r.cost : 0), 0),
+    // Runs that were cut off report no cost. Theirs is estimated from the tokens in the log.
+    totalEstimated: runs.reduce((sum, r) => sum + (!r.costReported && typeof r.costEstimated === "number" ? r.costEstimated : 0), 0),
     diff: diffSummary(name, lastSnapshot("pre-build", name)),
     gates: gates(name),
     job: status,

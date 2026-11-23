@@ -9,7 +9,9 @@ const mode = process.env.FAKE_MODE || "ok";
 const out = (o) => process.stdout.write(JSON.stringify(o) + "\n");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const step = (n) => {
-  out({ type: "assistant", message: { id: `m${n}`, content: [{ type: "tool_use", name: "Read", input: { file_path: "brief.md" } }] } });
+  // Each answer carries token counts, so the cost estimate of a cut-off run can be tested.
+  const usage = { input_tokens: 10, output_tokens: 50, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 };
+  out({ type: "assistant", message: { id: `m${n}`, model: "claude-sonnet-5", usage, content: [{ type: "tool_use", name: "Read", input: { file_path: "brief.md" } }] } });
   out({ type: "user", message: { content: [{ type: "tool_result" }] } });
 };
 out({ type: "system", subtype: "init" });

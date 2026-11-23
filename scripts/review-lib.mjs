@@ -97,11 +97,12 @@ export function gates(name) {
   const reasons = [];
   if (readOnly(name)) reasons.push("This site was made before the review system. It is read-only here.");
   if (!report) reasons.push("There is no QA report.");
+  else if (report.stale) reasons.push(`QA is out of date. ${report.stale.reason ?? ""} Run: npm run qa -- ${name}`);
   else if (report.pass !== true) reasons.push("The latest QA report failed.");
   if (!fs.existsSync(path.join(siteDir(name), "placeholders.json"))) reasons.push("placeholders.json is missing.");
   if (open.length) reasons.push(`${open.length} placeholder${open.length === 1 ? " is" : "s are"} unresolved.`);
   if (notes.length) reasons.push(`${notes.length} note${notes.length === 1 ? " is" : "s are"} unresolved.`);
-  return { qaPass: report?.pass === true, openPlaceholders: open.length, openNotes: notes.length, reasons, canApprove: reasons.length === 0 };
+  return { qaPass: report?.pass === true && !report.stale, qaStale: Boolean(report?.stale), openPlaceholders: open.length, openNotes: notes.length, reasons, canApprove: reasons.length === 0 };
 }
 
 // ---------------------------------------------------------------- git
