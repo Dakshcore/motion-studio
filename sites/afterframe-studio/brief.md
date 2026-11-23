@@ -37,5 +37,10 @@ Sentence: A studio site that sells motion websites by being one.
 - Launch date: not set
 
 ## Open items
-- A line that reads [CLIENT: ...] is a fact the client has not given yet. It is listed in placeholders.json. Do not fill it with a guess.
-- Nothing is built yet. Build from this brief, then list what is still a placeholder here.
+- Contact address: the hero nav, the contact CTA and the footer line all read `[CLIENT: contact address for the site]`. The CTA link is a bare `mailto:` until this is filled in.
+- Pricing: all three `PricingTiers` tiers carry `[CLIENT: price for this tier]` and `[CLIENT: typical timeline]`. The "Partner" tier also carries `[CLIENT: what ongoing work is included]`.
+- FAQ: "How long does a build take?" and "What does it cost?" both carry a `[CLIENT: ...]` marker inside the answer instead of a number.
+- Tier names ("Concept", "Full build", "Partner"), the process steps, the "four kinds of motion" copy and the FAQ questions are first-draft copy, not client facts — the owner should edit freely.
+- No work section and no testimonial: the brief says no client work or testimonials exist yet, so `WorkGrid` and `QuoteBlock` were left out.
+- No photos or video were supplied, so the page runs on colour, type and the `ShaderHero`/`ShardScene`/`ShaderFill` motion only.
+- Motion was built and the build and lint both pass, but it was not checked in a browser (this build cannot open one) — the owner should look at it with motion on and with reduced motion on before anything is approved.
