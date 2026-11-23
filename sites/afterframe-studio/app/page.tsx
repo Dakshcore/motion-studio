@@ -91,7 +91,10 @@ export default function Home() {
 
         <header className="relative flex items-baseline justify-between">
           <p className="font-mono text-[13px] tracking-[0.1em] uppercase">Afterframe</p>
-          <a href={CONTACT} className="font-mono text-[13px] tracking-[0.1em] uppercase underline-offset-4 hover:underline">
+          <a
+            href={CONTACT}
+            className="-my-3 py-3 font-mono text-[13px] tracking-[0.1em] uppercase underline-offset-4 hover:underline"
+          >
             Start a project
           </a>
         </header>
