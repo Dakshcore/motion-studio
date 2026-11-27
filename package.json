@@ -1,6 +1,7 @@
 {
   "name": "motion-studio",
   "private": true,
+  "license": "MIT",
   "workspaces": [
     "studio",
     "sites/*"
