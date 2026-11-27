@@ -67,6 +67,8 @@ export function Marquee({ children, speed = 60, direction = "left", gap = "3rem"
           originals.forEach((el) => {
             const clone = el.cloneNode(true) as HTMLElement;
             clone.setAttribute("aria-hidden", "true");
+            // A copy must not be reachable with the Tab key.
+            clone.setAttribute("inert", "");
             clone.removeAttribute("id");
             clone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
             track.appendChild(clone);

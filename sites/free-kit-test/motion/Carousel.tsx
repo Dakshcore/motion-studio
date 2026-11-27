@@ -140,6 +140,9 @@ export function Carousel({
     const track = e.currentTarget;
     track.style.scrollSnapType = "";
     track.style.cursor = "";
+    // The click that ends a drag comes right after this. If the mouse was let go outside the
+    // track there is none, so forget the drag shortly after, or the next real click is lost.
+    if (d.moved) window.setTimeout(() => (d.moved = false), 50);
   };
   // A drag ends in a click on whatever is under the pointer. Swallow it.
   const onClickCapture = (e: MouseEvent<HTMLDivElement>) => {

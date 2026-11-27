@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { sendContact } from "./action";
 import { LIMITS, type ContactField, type ContactState } from "./state";
 
@@ -23,10 +23,19 @@ const INPUT =
 
 export function ContactForm({ className = "", sentText = "Thank you. Your message has been sent." }: { className?: string; sentText?: string }) {
   const [state, action, pending] = useActionState(sendContact, START);
+  const formRef = useRef<HTMLFormElement>(null);
+  const sentRef = useRef<HTMLParagraphElement>(null);
+
+  // After an answer, move focus to where the news is: the first field that needs fixing, or
+  // the thank-you line. A screen reader then reads the field with its error, or the thanks.
+  useEffect(() => {
+    if (state.status === "sent") sentRef.current?.focus();
+    else if (state.errors) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [state]);
 
   if (state.status === "sent") {
     return (
-      <p role="status" className={`border border-line p-6 text-[17px] ${className}`}>
+      <p ref={sentRef} tabIndex={-1} role="status" className={`border border-line p-6 text-[17px] outline-none ${className}`}>
         {sentText}
       </p>
     );
@@ -40,7 +49,7 @@ export function ContactForm({ className = "", sentText = "Thank you. Your messag
     ) : null;
 
   return (
-    <form action={action} noValidate className={`grid gap-6 ${className}`}>
+    <form ref={formRef} action={action} noValidate className={`grid gap-6 ${className}`}>
       {FIELDS.map(({ name, label, type = "text", autoComplete }) => (
         <div key={name}>
           <label htmlFor={`contact-${name}`} className="label mb-2 block">
@@ -80,10 +89,11 @@ export function ContactForm({ className = "", sentText = "Thank you. Your messag
         {error("message")}
       </div>
 
-      {/* Hidden from people and from screen readers. A script that fills every field gives itself away. */}
+      {/* Hidden from people and from screen readers. A script that fills every field gives itself
+          away. The name is one no browser autofill knows, so a real visitor's browser leaves it empty. */}
       <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
-        <label htmlFor="contact-company">Company</label>
-        <input id="contact-company" name="company" type="text" tabIndex={-1} autoComplete="off" />
+        <label htmlFor="contact-topic-ref">Leave this empty</label>
+        <input id="contact-topic-ref" name="topic_ref" type="text" tabIndex={-1} autoComplete="off" />
       </div>
 
       <div className="flex flex-wrap items-center gap-5">

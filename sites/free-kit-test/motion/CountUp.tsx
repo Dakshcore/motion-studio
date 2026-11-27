@@ -72,8 +72,10 @@ export function CountUp({ value, from = 0, decimals = 0, prefix = "", suffix = "
   );
 
   return (
-    <span ref={ref} data-block="CountUp" data-final role="text" aria-label={final} className={`inline-block tabular-nums ${className}`}>
+    <span ref={ref} data-block="CountUp" data-final className={`inline-block tabular-nums ${className}`}>
       <span aria-hidden="true">{final}</span>
+      {/* Screen readers get the final number once, never the counting. */}
+      <span className="sr-only">{final}</span>
     </span>
   );
 }

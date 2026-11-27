@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { limited, visitorKey } from "./limit";
 import { LIMITS, type ContactState } from "./state";
 
 /* The contact form's server side. It runs only on the server and only when a page renders
@@ -12,27 +13,6 @@ import { LIMITS, type ContactState } from "./state";
      CONTACT_TO       the address that receives the enquiries
      CONTACT_FROM     a sender on a domain verified in Resend, for example "Site <hello@example.com>"
 */
-
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_PER_WINDOW = 3;
-const MAX_TRACKED = 5000;
-const hits = new Map<string, number[]>();
-
-/* Three sends per address every ten minutes. The count lives in this server's memory, so on a
-   host that runs many copies it slows a flood but does not stop a determined one. A busy site
-   should add the host's own rate limit or a shared store. */
-function limited(key: string) {
-  const now = Date.now();
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
-  if (recent.length >= MAX_PER_WINDOW) {
-    hits.set(key, recent);
-    return true;
-  }
-  recent.push(now);
-  if (hits.size >= MAX_TRACKED) hits.clear();
-  hits.set(key, recent);
-  return false;
-}
 
 /** Text only: drops control characters, trims, and cuts to a fixed length. */
 const clean = (value: FormDataEntryValue | null, max: number) =>
@@ -50,7 +30,7 @@ const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
 
 export async function sendContact(_previous: ContactState, form: FormData): Promise<ContactState> {
   // A field people cannot see. Only a script fills it in. Answer as if it worked.
-  if (clean(form.get("company"), 200)) return { status: "sent" };
+  if (clean(form.get("topic_ref"), 200)) return { status: "sent" };
 
   const values = {
     name: oneLine(clean(form.get("name"), LIMITS.name)),
@@ -64,17 +44,18 @@ export async function sendContact(_previous: ContactState, form: FormData): Prom
   if (values.message.length < 10) errors.message = "Please write a few words about what you need.";
   if (Object.keys(errors).length) return { status: "error", message: "Please check the marked fields.", errors, values };
 
-  const address = ((await headers()).get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
-  if (limited(address)) {
-    return { status: "error", message: "Too many messages in a short time. Please try again in ten minutes.", values };
-  }
-
   const key = process.env.RESEND_API_KEY;
   const to = process.env.CONTACT_TO;
   const from = process.env.CONTACT_FROM;
   if (!key || !to || !from) {
     console.error("Contact form: RESEND_API_KEY, CONTACT_TO or CONTACT_FROM is not set.");
     return { status: "error", message: "This form is not connected yet. Please get in touch another way.", values };
+  }
+
+  // Counted only once a send is really about to happen. See limit.ts for the two limits.
+  const incoming = await headers();
+  if (limited(visitorKey((name) => incoming.get(name)))) {
+    return { status: "error", message: "Too many messages in a short time. Please try again in ten minutes.", values };
   }
 
   try {

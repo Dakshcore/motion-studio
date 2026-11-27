@@ -43,7 +43,7 @@ function walk(start, keep = () => true) {
   const out = [];
   if (!fs.existsSync(start)) return out;
   for (const entry of fs.readdirSync(start, { withFileTypes: true })) {
-    if (SKIP.has(entry.name)) continue;
+    if (SKIP.has(entry.name) && (entry.name !== "out" || start === dir)) continue;
     const full = path.join(start, entry.name);
     if (entry.isDirectory()) out.push(...walk(full, keep));
     else if (keep(full)) out.push(full);
@@ -57,6 +57,13 @@ const read = (file) => {
     return "";
   }
 };
+
+/** A code file without its comments, line numbers kept. A comment that only talks about a
+    rate limit or a length check must not count as one. */
+const bare = (file) =>
+  read(file)
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ""))
+    .replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
 
 const all = walk(dir);
 const source = all.filter((f) => TEXT.test(f) && !isEnv(f) && path.basename(f) !== "package-lock.json");
@@ -104,6 +111,8 @@ const secretsIn = (text) => SECRETS.filter(([, pattern]) => pattern.test(text)).
   }
   if (found.length) fail("API keys", "A secret is written in the source. Move it to the host's environment settings and make a new key.", found);
   else pass("API keys", `No secret found in ${source.length} source files.`);
+  const big = source.filter((f) => fs.statSync(f).size > 2 * 1024 * 1024).map(rel);
+  if (big.length) note("API keys", "Too large to read (over 2 MB), so not checked.", big);
 }
 
 // ---------- 2. env files ----------
@@ -161,10 +170,11 @@ const inApp = (f) => /^(app|components|src|lib)\//.test(rel(f));
   if (!forms.length) none("Forms", "No form in the site's pages.");
   else {
     const outside = grep(code.filter(inApp), /<form[^>]*action=["']https?:/);
-    const unchecked = serverFiles.filter((f) => !/\.slice\(\s*0\s*,|maxLength|\.length\s*[<>]|safeParse|\.parse\(/.test(read(f))).map(rel);
+    // Input counts as checked only when it is cut to a length or run through a schema.
+    const unchecked = serverFiles.filter((f) => !/\.slice\(\s*0\s*,|\.substring\(\s*0\s*,|safeParse\(|(?<!JSON)\.parse\(/.test(bare(f))).map(rel);
     if (outside.length) fail("Forms", "A form posts straight to another site.", outside);
     else if (unchecked.length) fail("Forms", "A server file takes input and never checks its length or shape.", unchecked);
-    else pass("Forms", `${forms.length} form(s). The server code that receives them checks and cuts the input.`);
+    else pass("Forms", `${forms.length} form(s). Every server file cuts its input to a length or checks it with a schema. Whether every field is covered is not judged.`);
   }
 
   const risky = grep(code, /dangerouslySetInnerHTML|\.innerHTML\s*=|\.outerHTML\s*=|\binsertAdjacentHTML\(|\beval\(|new Function\(|document\.write\(/);
@@ -178,18 +188,30 @@ const inApp = (f) => /^(app|components|src|lib)\//.test(rel(f));
     none("Rate limit", "No server function and no API route, so nothing can be flooded.");
     none("Endpoints", "The site is static: it has no endpoint of its own.");
   } else {
-    const open = serverFiles.filter((f) => !/\blimited\(|rate.?limit/i.test(read(f))).map(rel);
-    if (open.length) fail("Rate limit", "A server file has no rate limit.", open);
+    // A real call to a limiter, and before the first thing that sends or stores.
+    const LIMIT_CALL = /(?<!function\s+)\b(limited|rateLimit|ratelimit|limiter)(\.\w+)?\s*\(/i;
+    const SENDS = /\bfetch\s*\(|\.send(Mail)?\s*\(|\.create\s*\(|\.insert\w*\s*\(/;
+    const open = serverFiles
+      .filter((f) => {
+        const text = bare(f);
+        const at = text.search(LIMIT_CALL);
+        const sends = text.search(SENDS);
+        return at < 0 || (sends >= 0 && sends < at);
+      })
+      .map(rel);
+    if (open.length) fail("Rate limit", "A server file has no rate limit, or sends before it checks one.", open);
     else pass("Rate limit", `${serverFiles.length} server file(s), each with a rate limit. An in-memory limit is weak on a host that runs many copies.`);
     const leaky = [];
+    // Any use of an error's own text outside a console line. It may be returned many lines later.
+    const ERROR_TEXT = /\.stack\b|\b(e|err|error)\.message\b|String\(\s*(e|err|error)\b|JSON\.stringify\(\s*(e|err|error)\b/;
     for (const f of serverFiles) {
-      read(f)
+      bare(f)
         .split(/\r?\n/)
         .forEach((line, i) => {
-          if (/(return|json\().*(\.stack|String\(e\b|e\.message|error\.message|err\.message)/.test(line)) leaky.push(`${rel(f)}:${i + 1}`);
+          if (!/\bconsole\./.test(line) && ERROR_TEXT.test(line)) leaky.push(`${rel(f)}:${i + 1}`);
         });
     }
-    if (leaky.length) fail("Endpoints", "A server file sends an internal error message back to the visitor.", leaky);
+    if (leaky.length) fail("Endpoints", "A server file reads an error's own text outside a log line, so it may reach the visitor.", leaky);
     else pass("Endpoints", `${serverFiles.length} server file(s): ${serverFiles.map(rel).join(", ")}. None returns internal error text.`);
   }
 
@@ -221,7 +243,10 @@ try {
   const env = cleanEnv();
   if (!args.includes("--no-build")) {
     const made = spawnSync(process.execPath, [next, "build"], { cwd: dir, env, encoding: "utf8", windowsHide: true });
-    if (made.status !== 0) throw new Error(`The production build failed: ${(made.stderr || made.stdout || "").trim().slice(-400)}`);
+    if (made.status !== 0) {
+      const tail = (made.stderr || made.stdout || "").trim().slice(-400);
+      throw new Error(`The production build failed: ${secretsIn(tail).length ? "(output not shown: it holds something shaped like a key)" : tail}`);
+    }
   }
   const port = await freePort();
   server = spawn(process.execPath, [next, "start", "-p", String(port), "-H", "127.0.0.1"], { cwd: dir, env, stdio: "ignore", windowsHide: true });
