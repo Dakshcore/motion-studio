@@ -452,6 +452,129 @@ export const blocks: Block[] = [
       ["className", "none", "Classes for the section."],
     ],
   },
+  {
+    slug: "marquee",
+    name: "Marquee",
+    group: "Scroll",
+    summary: "A row of logos or words loops sideways for ever.",
+    useFor: "A client logo strip, a list of services or press names under the hero. Only real names the client supplied.",
+    usage: `import { Marquee } from "@/motion";
+
+<Marquee speed={60} gap="3rem">
+  <span>Service one</span>
+  <span>Service two</span>
+  <span>Service three</span>
+</Marquee>`,
+    props: [
+      ["speed", "60", "Pixels per second."],
+      ["direction", "left", "left or right."],
+      ["gap", "3rem", "Space between items, any CSS length."],
+      ["pauseOnHover", "true", "Slows to a stop under the pointer."],
+      ["className", "none", "Extra classes for the outer box, such as a text size."],
+    ],
+  },
+  {
+    slug: "count-up",
+    name: "CountUp",
+    group: "Scroll",
+    summary: "A number counts up once when it scrolls into view.",
+    useFor: "Results and proof: clients served, years open, a percentage. Only a number the client gave. Never an invented one.",
+    usage: `import { CountUp } from "@/motion";
+
+<CountUp value={1200} suffix="+" className="text-6xl" />`,
+    props: [
+      ["value", "required", "The number it ends on."],
+      ["from", "0", "The number it starts from."],
+      ["decimals", "0", "Digits after the decimal point."],
+      ["prefix", "none", "Text before the number, such as $."],
+      ["suffix", "none", "Text after the number, such as % or k."],
+      ["duration", "1.6", "Seconds the count takes."],
+      ["locale", "en-US", "Digit grouping and decimal mark."],
+      ["className", "none", "Extra classes, such as a text size."],
+    ],
+  },
+  {
+    slug: "stack-cards",
+    name: "StackCards",
+    group: "Scroll",
+    summary: "Cards pile up as you scroll: each one sticks and the next slides over it while the covered card shrinks and dims.",
+    useFor: "Services, case studies, steps or principles that read best one after another. Sticky positioning does the pinning, so the stack holds without JavaScript.",
+    usage: `import { StackCards } from "@/motion";
+
+<StackCards top="12vh" offset={24} scale={0.06}>
+  <article className="bg-ground border border-line p-8">One</article>
+  <article className="bg-ground border border-line p-8">Two</article>
+  <article className="bg-ground border border-line p-8">Three</article>
+</StackCards>`,
+    props: [
+      ["children", "required", "The cards. Each direct child is one card. Give each an opaque background."],
+      ["offset", "24", "Pixels each card sits below the last once stacked."],
+      ["scale", "0.06", "How much a covered card shrinks."],
+      ["top", "12vh", "CSS length where the first card sticks."],
+      ["className", "none", "Classes for the list."],
+    ],
+  },
+  {
+    slug: "carousel",
+    name: "Carousel",
+    group: "Scroll",
+    summary: "A row of slides you swipe, drag or step through with buttons and arrow keys.",
+    useFor: "Testimonials, work samples or product shots where a visitor browses sideways. It is a native scroll box with snap, so touch works without JavaScript.",
+    usage: `import { Carousel } from "@/motion";
+
+<Carousel label="Recent work" slideClassName="w-[80%] md:w-[40%]" gap="1rem">
+  <article>One</article>
+  <article>Two</article>
+  <article>Three</article>
+</Carousel>`,
+    props: [
+      ["children", "required", "The slides. Each direct child is one slide."],
+      ["label", "required", "Accessible name for the carousel."],
+      ["slideClassName", "w-[80%] md:w-[40%]", "Classes that set the width of a slide."],
+      ["gap", "1rem", "CSS length between slides."],
+      ["controls", "true", "Show previous and next buttons and the position readout."],
+      ["className", "none", "Classes for the outer region."],
+    ],
+  },
+  {
+    slug: "cursor",
+    name: "Cursor",
+    group: "Pointer",
+    summary: "A custom pointer follows the mouse and grows over links.",
+    useFor: "Studio, portfolio and brand sites on desktop. Not for shops or forms-heavy sites. Mount it once per page.",
+    usage: `import { Cursor } from "@/motion";
+
+// once, in the page or layout
+<Cursor variant="ring" hideNative />
+
+<a href="/work" data-cursor="View">Selected work</a>`,
+    props: [
+      ["variant", "ring", "dot, ring or spotlight."],
+      ["color", "currentColor", "Any CSS colour."],
+      ["size", "28", "Width in px. The spotlight is ten times this."],
+      ["hideNative", "false", "Hide the system pointer while it is active."],
+      ["className", "none", "Extra classes for the cursor element."],
+    ],
+  },
+  {
+    slug: "image-trail",
+    name: "ImageTrail",
+    group: "Pointer",
+    summary: "Pictures appear along the pointer path and fade away.",
+    useFor: "A creative or portfolio hero where the pictures are the point. Needs real pictures from the client.",
+    usage: `import { ImageTrail } from "@/motion";
+
+<ImageTrail images={["/a.jpg", "/b.jpg", "/c.jpg"]} className="h-[100svh]">
+  <h1>Studio name</h1>
+</ImageTrail>`,
+    props: [
+      ["images", "required", "List of picture sources."],
+      ["size", "180", "Picture width in px."],
+      ["every", "90", "Pointer travel in px between pictures."],
+      ["life", "0.9", "Seconds before a picture is gone."],
+      ["className", "none", "Give it a height."],
+    ],
+  },
 ];
 
 export const getBlock = (slug: string) => blocks.find((b) => b.slug === slug);

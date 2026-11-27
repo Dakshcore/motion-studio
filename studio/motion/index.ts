@@ -19,5 +19,11 @@ export { ProcessSteps } from "./ProcessSteps";
 export { PricingTiers } from "./PricingTiers";
 export { FaqList } from "./FaqList";
 export { QuoteBlock } from "./QuoteBlock";
+export { Marquee } from "./Marquee";
+export { CountUp } from "./CountUp";
+export { StackCards } from "./StackCards";
+export { Carousel } from "./Carousel";
+export { Cursor } from "./Cursor";
+export { ImageTrail } from "./ImageTrail";
 // The 3D blocks (ShaderHero, ShardScene, GlassScene, BlobHero) pull in three.js. Import them from their own files so pages that do not
 // use them do not ship it:  import { ShaderHero } from "@/motion/ShaderHero";

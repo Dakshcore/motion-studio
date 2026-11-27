@@ -1,0 +1,34 @@
+{
+  "note": "Free fonts a site may load with next/font/google. Every name was checked against the font list inside this Next.js version on 2026-11-27. 'import' is the exact export name. 'axes' are the variable axes beyond weight that next/font accepts for that font; a font with 'weights' is not variable and needs the weight option. Load only the two or three fonts a site uses.",
+  "fonts": [
+    { "name": "Fraunces", "import": "Fraunces", "role": "display serif", "axes": ["SOFT", "WONK", "opsz"], "feel": "warm, old-style, a little odd" },
+    { "name": "Instrument Serif", "import": "Instrument_Serif", "role": "display serif", "weights": ["400"], "feel": "narrow editorial headline" },
+    { "name": "Young Serif", "import": "Young_Serif", "role": "display serif", "weights": ["400"], "feel": "heavy, friendly" },
+    { "name": "Newsreader", "import": "Newsreader", "role": "text serif", "axes": ["opsz"], "feel": "long reading, news" },
+    { "name": "Source Serif 4", "import": "Source_Serif_4", "role": "text serif", "axes": ["opsz"], "feel": "plain, sturdy reading serif" },
+    { "name": "EB Garamond", "import": "EB_Garamond", "role": "text serif", "axes": [], "feel": "classic book" },
+    { "name": "Inter", "import": "Inter", "role": "text sans", "axes": ["opsz"], "feel": "neutral interface" },
+    { "name": "Geist", "import": "Geist", "role": "text sans", "axes": [], "feel": "clean, technical" },
+    { "name": "Hanken Grotesk", "import": "Hanken_Grotesk", "role": "text sans", "axes": [], "feel": "quiet, even" },
+    { "name": "Outfit", "import": "Outfit", "role": "text sans", "axes": [], "feel": "round, geometric" },
+    { "name": "Plus Jakarta Sans", "import": "Plus_Jakarta_Sans", "role": "text sans", "axes": [], "feel": "soft, modern" },
+    { "name": "Archivo", "import": "Archivo", "role": "text and display sans", "axes": ["wdth"], "feel": "the template default; width axis for wide headlines" },
+    { "name": "Space Grotesk", "import": "Space_Grotesk", "role": "display sans", "axes": [], "feel": "quirky, technical" },
+    { "name": "Bricolage Grotesque", "import": "Bricolage_Grotesque", "role": "display sans", "axes": ["opsz", "wdth"], "feel": "characterful, tight at large sizes" },
+    { "name": "Big Shoulders", "import": "Big_Shoulders", "role": "display sans", "axes": ["opsz"], "feel": "tall, condensed, poster" },
+    { "name": "Unbounded", "import": "Unbounded", "role": "display sans", "axes": [], "feel": "very wide, rounded" },
+    { "name": "Syne", "import": "Syne", "role": "display sans", "axes": [], "feel": "art-school, wide at heavy weights" },
+    { "name": "Geist Mono", "import": "Geist_Mono", "role": "mono", "axes": [], "feel": "clean labels and numbers" },
+    { "name": "JetBrains Mono", "import": "JetBrains_Mono", "role": "mono", "axes": [], "feel": "the template default mono" }
+  ],
+  "pairings": [
+    { "display": "Fraunces", "body": "Inter", "mono": "Geist Mono", "fits": "warm editorial: food, craft, hospitality" },
+    { "display": "Instrument Serif", "body": "Geist", "mono": "JetBrains Mono", "fits": "studio, portfolio, quiet luxury" },
+    { "display": "Bricolage Grotesque", "body": "Newsreader", "fits": "magazine, culture, opinion" },
+    { "display": "Unbounded", "body": "Hanken Grotesk", "fits": "loud launch, music, events" },
+    { "display": "Syne", "body": "Source Serif 4", "mono": "Geist Mono", "fits": "art, fashion, gallery" },
+    { "display": "Big Shoulders", "body": "Inter", "fits": "sport, industry, posters" },
+    { "display": "Archivo", "body": "Archivo", "mono": "JetBrains Mono", "fits": "the template default; safe for anything" }
+  ],
+  "notInThisList": "Satoshi and Switzer (Fontshare) are free for client sites but must be downloaded as files and loaded with next/font/local, unchanged. Paid foundry trial fonts must never ship on a client site."
+}

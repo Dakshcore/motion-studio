@@ -23,5 +23,11 @@
   "ProcessSteps": ["the steps of how the client works: a title and one or two sentences each"],
   "PricingTiers": ["the tier names, prices and what each includes"],
   "FaqList": ["the questions clients really ask, and the answer to each"],
-  "QuoteBlock": ["the quote, and the name and role of the person who said it"]
+  "QuoteBlock": ["the quote, and the name and role of the person who said it"],
+  "Marquee": ["the logos or words in the row: client names, press names or services, as supplied"],
+  "CountUp": ["each number with its label and unit, as given by the client"],
+  "StackCards": ["one title and one or two lines of text per card, with an image if there is one"],
+  "Carousel": ["the slides: one image or one title and line of text each", "the label that names the carousel"],
+  "Cursor": [],
+  "ImageTrail": ["three to ten pictures, plus the heading or text shown over them"]
 }

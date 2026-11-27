@@ -23,6 +23,12 @@ import {
   VideoScrub,
 } from "@/motion";
 import type { ShaderFillKind } from "@/motion/ShaderFill";
+import { Marquee } from "@/motion/Marquee";
+import { CountUp } from "@/motion/CountUp";
+import { StackCards } from "@/motion/StackCards";
+import { Carousel } from "@/motion/Carousel";
+import { Cursor } from "@/motion/Cursor";
+import { ImageTrail } from "@/motion/ImageTrail";
 import { ShaderHero } from "@/motion/ShaderHero";
 import { ShardScene } from "@/motion/ShardScene";
 import { GlassScene } from "@/motion/GlassScene";
@@ -573,6 +579,155 @@ function QuoteBlockDemo() {
   );
 }
 
+function MarqueeDemo() {
+  const [speed, setSpeed] = useState(60);
+  const [dir, setDir] = useState<"left" | "right">("left");
+  const words = ["Sample one", "Sample two", "Sample three", "Sample four", "Sample five", "Sample six"];
+  return (
+    <Screen className="items-center justify-center !pb-0">
+      <Marquee speed={speed} direction={dir} gap="4rem" className="w-full py-6">
+        {words.map((w) => (
+          <span key={w} className="wide text-[2.5rem] leading-none whitespace-nowrap">
+            {w}
+          </span>
+        ))}
+      </Marquee>
+      <p className="label mt-6">Hover the row to slow it</p>
+      <Controls>
+        <Field label="Speed">
+          <input type="range" min={20} max={240} value={speed} onChange={(e) => setSpeed(+e.target.value)} />
+        </Field>
+        <Field label="Direction">
+          <select value={dir} onChange={(e) => setDir(e.target.value as "left" | "right")} className="bg-transparent">
+            <option value="left">left</option>
+            <option value="right">right</option>
+          </select>
+        </Field>
+      </Controls>
+    </Screen>
+  );
+}
+
+function CountUpDemo() {
+  const stats: Array<[number, number, string]> = [
+    [1200, 0, "+"],
+    [98.6, 1, "%"],
+    [4.2, 1, "s"],
+  ];
+  return (
+    <>
+      <Pad>Scroll</Pad>
+      <Screen className="items-center justify-center !pb-0">
+        <div className="grid gap-12 md:grid-cols-3">
+          {stats.map(([v, d, s], i) => (
+            <div key={i} className="border border-line p-6">
+              <CountUp value={v} decimals={d} suffix={s} className="wide text-[4rem] leading-none" />
+              <p className="label mt-3">Sample figure {i + 1}</p>
+            </div>
+          ))}
+        </div>
+      </Screen>
+    </>
+  );
+}
+
+function StackCardsDemo() {
+  const [offset, setOffset] = useState(24);
+  const [scale, setScale] = useState(0.06);
+  return (
+    <>
+      <Pad />
+      <div className="px-5 md:px-10">
+        <StackCards offset={offset} scale={scale}>
+          {["One", "Two", "Three", "Four"].map((t, i) => (
+            <article key={t} className="flex h-[60svh] flex-col justify-between border border-line bg-ground p-8">
+              <p className="label">Card {i + 1} of 4</p>
+              <h3 className="wide text-[clamp(2.5rem,7vw,6rem)] leading-none">{t}</h3>
+            </article>
+          ))}
+        </StackCards>
+      </div>
+      <Pad>Released</Pad>
+      <Controls>
+        <Field label="offset">
+          <input type="range" min={0} max={48} value={offset} onChange={(e) => setOffset(+e.target.value)} />
+        </Field>
+        <Field label="scale">
+          <input type="range" min={0} max={0.15} step={0.01} value={scale} onChange={(e) => setScale(+e.target.value)} />
+        </Field>
+      </Controls>
+    </>
+  );
+}
+
+function CarouselDemo() {
+  const [controls, setControls] = useState(true);
+  return (
+    <>
+      <Screen>
+        <Carousel label="Sample slides" controls={controls}>
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <article key={n} className="flex aspect-[4/3] flex-col justify-between border border-line p-6">
+              <p className="label">Slide {n}</p>
+              <h3 className="wide text-[clamp(1.5rem,3vw,2.5rem)] leading-none">Sample {n}</h3>
+            </article>
+          ))}
+        </Carousel>
+      </Screen>
+      <Controls>
+        <Field label="controls">
+          <input type="checkbox" checked={controls} onChange={(e) => setControls(e.target.checked)} />
+        </Field>
+      </Controls>
+    </>
+  );
+}
+
+function CursorDemo() {
+  const [variant, setVariant] = useState<"dot" | "ring" | "spotlight">("ring");
+  const [color, setColor] = useState("#ffffff");
+  const [hide, setHide] = useState(false);
+  return (
+    <Screen className="items-center justify-center !pb-0">
+      <Cursor variant={variant} color={color} size={variant === "spotlight" ? 28 : 32} hideNative={hide} />
+      <div className="flex gap-6">
+        <a href="#use" className="border border-line px-6 py-4 font-mono text-[13px]">A link</a>
+        <a href="#use" data-cursor="View" className="border border-line px-6 py-4 font-mono text-[13px]">With label</a>
+      </div>
+      <p className="label mt-6">Move the pointer over the links</p>
+      <Controls>
+        <Field label="Variant">
+          <select value={variant} onChange={(e) => setVariant(e.target.value as typeof variant)} className="bg-transparent">
+            <option value="dot">dot</option>
+            <option value="ring">ring</option>
+            <option value="spotlight">spotlight</option>
+          </select>
+        </Field>
+        <Field label="Colour"><Color value={color} onChange={setColor} /></Field>
+        <Field label="Hide native"><input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} /></Field>
+      </Controls>
+    </Screen>
+  );
+}
+
+const TRAIL_IMAGES = Array.from({ length: 6 }, () => "/video/placeholder-poster.jpg");
+
+function ImageTrailDemo() {
+  const [every, setEvery] = useState(90);
+  return (
+    <>
+      <ImageTrail images={TRAIL_IMAGES} every={every} className="flex min-h-[calc(100svh-var(--bar))] items-center justify-center">
+        <p className="label">Move the pointer across this section</p>
+      </ImageTrail>
+      <Controls>
+        <Field label="Every (px)">
+          <input type="range" min={40} max={240} value={every} onChange={(e) => setEvery(+e.target.value)} />
+        </Field>
+      </Controls>
+    </>
+  );
+}
+
 export const demos: Record<string, ComponentType> = {
   "video-hero": VideoHeroDemo,
   "video-scrub": VideoScrubDemo,
@@ -598,6 +753,12 @@ export const demos: Record<string, ComponentType> = {
   "pricing-tiers": PricingTiersDemo,
   "faq-list": FaqListDemo,
   "quote-block": QuoteBlockDemo,
+  marquee: MarqueeDemo,
+  "count-up": CountUpDemo,
+  "stack-cards": StackCardsDemo,
+  carousel: CarouselDemo,
+  cursor: CursorDemo,
+  "image-trail": ImageTrailDemo,
 };
 
 export function Demo({ slug }: { slug: string }) {

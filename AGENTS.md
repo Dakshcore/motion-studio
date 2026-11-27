@@ -138,3 +138,20 @@ Every clip needs a poster image (first frame as JPG) and no sound track.
 - `npm run handover` refuses unless QA passes and is current, no placeholder is open and the site is approved or published. `--draft` packages anyway and the README opens with what is still open. The copy leaves out `.studio-build`, `node_modules`, `.next`, `.vercel`, `brief.md`, `review.json` and `placeholders.json`, and sets `comments` to false. `--verify` runs `npm install` and `npm run build` on the copy in a temporary folder. Next.js reads lockfiles above that folder, so if the system temp folder holds a stray one, set `HANDOVER_VERIFY_DIR` to a clean folder. `handover/` is not in git.
 - Costs: an AI run counts its reported cost, else the estimate from its log, else 0. What you charge and the extras are in `studio/clients.json`. A charge in a currency other than USD needs `--rate`: no rate is guessed or looked up. With no charge recorded the margin is "not set".
 - Tests: `node scripts/fixtures/costs-check.mjs` and `node scripts/fixtures/preview-check.mjs` (add `--url <address> --site <name>` to drive the widget in a browser against a site with comments on). The second makes and removes `sites/zz-preview-check`.
+
+## Free fonts, icons, more blocks and free sources (added 2026-11-27)
+
+- Fonts: `studio/fonts.json` lists nineteen Google fonts with their exact `next/font/google` import names, axes and seven pairings. Each name was checked against the font list inside this Next.js version. "Big Shoulders Display" is not in that list; the name is `Big_Shoulders`. The build prompt tells the agent to pick a pairing when the brief leaves type "not set". Load only the fonts a site uses and keep the CSS variable names `app/globals.css` reads.
+- Icons: `lucide-react` (ISC) is in the studio and the template. Import icons by name. An icon alone in a button or link needs an `aria-label`; a decorative one gets `aria-hidden`. A site made before 2026-11-27 gets the package with `npm run migrate -- <name> --sync-blocks --add-packages`, then `npm install`.
+- Six more blocks, written for this studio to the block rules (not copied from a library): `Marquee`, `CountUp`, `StackCards`, `Carousel` (group Scroll), `Cursor`, `ImageTrail` (group Pointer). `Cursor` and `ImageTrail` do nothing on touch screens. `Carousel` is a native scroll-snap box and has no tween. `StackCards` pins with CSS sticky and wants cards with an opaque background. `CountUp` takes only a number the client gave.
+- Free sources to draw from per client. Nothing here is installed or downloaded. Check the licence page again before use, and never present a stock asset as the client's own work.
+  - Textures and 3D: ambientCG and Poly Haven (CC0). Texturelabs (own licence, client sites allowed).
+  - Illustration: Open Peeps (CC0). unDraw (own licence).
+  - Photo and video: Pixabay and Coverr (client sites allowed). Unsplash, Pexels and Mixkit terms were not confirmed.
+  - Logos of tools and brands: Simple Icons (CC0 files; each brand's trademark rules still apply).
+  - Sound: Kenney UI Audio (CC0). Not wired in: it needs files and a player.
+  - Colour: Radix Colors (MIT) and Leonardo (Apache-2.0) for building scales with known contrast.
+  - More icons: Phosphor (MIT). Not installed; Lucide covers the need.
+  - Fonts outside Google: Fontshare (Satoshi, Switzer) is free for client sites but the files must be loaded unchanged with `next/font/local`.
+  - Component libraries to read for ideas: React Bits (MIT with Commons Clause) and Fancy Components (MIT). Rebuild an idea as a block that follows the rules above; do not paste their code in.
+  - Not confirmed, so treat as unknown: Hero Patterns, Haikei, fffuel, Hugeicons, Rive and Spline terms.
