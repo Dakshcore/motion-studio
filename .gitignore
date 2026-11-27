@@ -9,3 +9,5 @@ qa-*/
 studio/queue.json
 .queue-guard
 handover/
+.env*
+!.env.example

@@ -10,6 +10,7 @@ import {
   Sound,
   StackCards,
 } from "@/motion";
+import { ContactForm } from "./contact/ContactForm";
 
 /* An internal test page. It shows the studio's free fonts, icons, blocks and sounds. It has no client. */
 
@@ -138,6 +139,17 @@ export default function Home() {
             </article>
           ))}
         </Carousel>
+      </section>
+
+      <section className="grid gap-12 border-t border-line px-5 py-28 md:grid-cols-2 md:px-10">
+        <div>
+          <h2 className="display max-w-[14ch] text-[clamp(2rem,5vw,4rem)] leading-[1.02]">The contact form.</h2>
+          <p className="mt-6 max-w-[44ch] text-[17px] leading-[1.55] text-muted">
+            This form posts to the site&apos;s own server code. No mail key is set on this test page, so a correct message
+            is checked and then refused with a plain notice.
+          </p>
+        </div>
+        <ContactForm />
       </section>
 
       <section className="flex min-h-[70svh] flex-col items-center justify-center gap-6 border-t border-line px-5">

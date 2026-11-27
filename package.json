@@ -11,6 +11,7 @@
     "sync-blocks": "node scripts/new-site.mjs --sync",
     "build:stop": "node scripts/build-stop.mjs",
     "qa": "node scripts/qa-check.mjs",
+    "security": "node scripts/security-check.mjs",
     "placeholders": "node scripts/placeholders.mjs",
     "publish": "node scripts/publish.mjs",
     "review": "node scripts/review.mjs",
