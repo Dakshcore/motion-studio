@@ -87,7 +87,6 @@ export function Cursor({ variant = "ring", color = "currentColor", size = 28, hi
     <div
       ref={ref}
       data-block="Cursor"
-      data-final
       aria-hidden
       className={`pointer-events-none fixed top-0 left-0 z-[9999] flex items-center justify-center rounded-full text-center font-mono text-[10px] leading-none ${className}`}
       style={{ width: d, height: d, opacity: 0, color, ...look }}
