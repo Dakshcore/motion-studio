@@ -29,5 +29,6 @@
   "StackCards": ["one title and one or two lines of text per card, with an image if there is one"],
   "Carousel": ["the slides: one image or one title and line of text each", "the label that names the carousel"],
   "Cursor": [],
+  "Sound": [],
   "ImageTrail": ["three to ten pictures, plus the heading or text shown over them"]
 }

@@ -575,6 +575,27 @@ export const blocks: Block[] = [
       ["className", "none", "Give it a height."],
     ],
   },
+  {
+    slug: "sound",
+    name: "Sound",
+    group: "Pointer",
+    summary: "A short interface sound when a button is clicked or hovered.",
+    useFor: "A playful or game-like brand that asked for sound. Leave it out by default: most sites should be silent. Give visitors a mute switch if more than one or two controls use it.",
+    usage: `import { Sound } from "@/motion";
+
+// copy the files you use from the studio's public/sounds/ui into the site's public/sounds/ui
+<Sound click="/sounds/ui/click1.ogg" hover="/sounds/ui/rollover1.ogg">
+  <button>Start</button>
+</Sound>`,
+    props: [
+      ["children", "required", "One button or link."],
+      ["click", "none", "Sound file played on click."],
+      ["hover", "none", "Sound file played when a mouse enters. Never on touch."],
+      ["volume", "0.25", "Loudness from 0 to 1."],
+      ["muted", "false", "Silences it, for a site-wide mute switch."],
+      ["className", "inline-block", "Classes for the wrapper."],
+    ],
+  },
 ];
 
 export const getBlock = (slug: string) => blocks.find((b) => b.slug === slug);

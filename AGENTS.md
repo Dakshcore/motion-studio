@@ -149,9 +149,9 @@ Every clip needs a poster image (first frame as JPG) and no sound track.
   - Illustration: Open Peeps (CC0). unDraw (own licence).
   - Photo and video: Pixabay and Coverr (client sites allowed). Unsplash, Pexels and Mixkit terms were not confirmed.
   - Logos of tools and brands: Simple Icons (CC0 files; each brand's trademark rules still apply).
-  - Sound: Kenney UI Audio (CC0). Not wired in: it needs files and a player.
+  - Sound: Kenney UI Audio (CC0), downloaded 2026-11-27 from kenney.nl. Its fifty .ogg files and licence are in `studio/public/sounds/ui/`. The `Sound` block plays one on click or hover with the browser's own player. Sites are silent unless the brief asks for sound. Copy only the files a site uses into its `public/sounds/ui/`. The files are Ogg Vorbis: Safari before 18.4 cannot play them and stays silent.
   - Colour: Radix Colors (MIT) and Leonardo (Apache-2.0) for building scales with known contrast.
   - More icons: Phosphor (MIT). Not installed; Lucide covers the need.
-  - Fonts outside Google: Fontshare (Satoshi, Switzer) is free for client sites but the files must be loaded unchanged with `next/font/local`.
+  - Fonts outside Google: Fontshare (Satoshi, Switzer) is free to use, but its licence (ITF Free Font License, read 2026-11-27) forbids giving the files to anyone else, subsetting them or converting them. The studio does not hold them. For a client site, the client downloads their own copy from fontshare.com, and the files are loaded unchanged with `next/font/local`. A handover folder would pass the files on, so the client must be the one who got them.
   - Component libraries to read for ideas: React Bits (MIT with Commons Clause) and Fancy Components (MIT). Rebuild an idea as a block that follows the rules above; do not paste their code in.
   - Not confirmed, so treat as unknown: Hero Patterns, Haikei, fffuel, Hugeicons, Rive and Spline terms.

@@ -30,5 +30,5 @@
     { "display": "Big Shoulders", "body": "Inter", "fits": "sport, industry, posters" },
     { "display": "Archivo", "body": "Archivo", "mono": "JetBrains Mono", "fits": "the template default; safe for anything" }
   ],
-  "notInThisList": "Satoshi and Switzer (Fontshare) are free for client sites but must be downloaded as files and loaded with next/font/local, unchanged. Paid foundry trial fonts must never ship on a client site."
+  "notInThisList": "Satoshi and Switzer (Fontshare) are not in the studio. Their licence (ITF Free Font License, read 2026-11-27) lets the person who downloads them use them free, including on websites, but forbids passing the files to anyone else, subsetting or converting them. So the client must download their own copy from fontshare.com and agree to the licence, and the files cannot be kept in the studio or its template. Paid foundry trial fonts must never ship on a client site."
 }

@@ -29,6 +29,7 @@ import { StackCards } from "@/motion/StackCards";
 import { Carousel } from "@/motion/Carousel";
 import { Cursor } from "@/motion/Cursor";
 import { ImageTrail } from "@/motion/ImageTrail";
+import { Sound } from "@/motion/Sound";
 import { ShaderHero } from "@/motion/ShaderHero";
 import { ShardScene } from "@/motion/ShardScene";
 import { GlassScene } from "@/motion/GlassScene";
@@ -728,6 +729,46 @@ function ImageTrailDemo() {
   );
 }
 
+const SOUND_FILES = [
+  ...[1, 2, 3, 4, 5].map((n) => `click${n}`),
+  "mouseclick1",
+  "mouserelease1",
+  ...[1, 2, 3, 4, 5, 6].map((n) => `rollover${n}`),
+  ...Array.from({ length: 38 }, (_, i) => `switch${i + 1}`),
+];
+
+function SoundDemo() {
+  const [click, setClick] = useState("click1");
+  const [hover, setHover] = useState("rollover1");
+  const [volume, setVolume] = useState(0.25);
+  const [muted, setMuted] = useState(false);
+  const pick = (value: string, set: (v: string) => void) => (
+    <select value={value} onChange={(e) => set(e.target.value)} className="bg-transparent">
+      <option value="">none</option>
+      {SOUND_FILES.map((f) => (
+        <option key={f} value={f}>{f}</option>
+      ))}
+    </select>
+  );
+  const src = (f: string) => (f ? `/sounds/ui/${f}.ogg` : undefined);
+  return (
+    <Screen className="items-center justify-center !pb-0">
+      <Sound click={src(click)} hover={src(hover)} volume={volume} muted={muted}>
+        <button className="border border-line px-8 py-5 font-mono text-[13px]">Click or hover me</button>
+      </Sound>
+      <p className="label mt-6">Fifty sounds from Kenney UI Audio (CC0)</p>
+      <Controls>
+        <Field label="click">{pick(click, setClick)}</Field>
+        <Field label="hover">{pick(hover, setHover)}</Field>
+        <Field label={`volume ${volume.toFixed(2)}`}>
+          <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => setVolume(+e.target.value)} />
+        </Field>
+        <Field label="muted"><input type="checkbox" checked={muted} onChange={(e) => setMuted(e.target.checked)} /></Field>
+      </Controls>
+    </Screen>
+  );
+}
+
 export const demos: Record<string, ComponentType> = {
   "video-hero": VideoHeroDemo,
   "video-scrub": VideoScrubDemo,
@@ -759,6 +800,7 @@ export const demos: Record<string, ComponentType> = {
   carousel: CarouselDemo,
   cursor: CursorDemo,
   "image-trail": ImageTrailDemo,
+  sound: SoundDemo,
 };
 
 export function Demo({ slug }: { slug: string }) {
