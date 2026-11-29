@@ -1,0 +1,7 @@
+Third-party material in this repository
+
+Sound files in studio/public/sounds/ui/ are by Kenney (kenney.nl) and are released under
+CC0 1.0 (public domain). Their own licence file is in that folder.
+
+Everything else in this repository is under the MIT licence in LICENSE, except the packages
+installed from npm, which keep their own licences.

@@ -180,3 +180,11 @@ Every clip needs a poster image (first frame as JPG) and no sound track.
 - Accessibility: `scripts/qa-extras.mjs` runs axe-core (WCAG 2 A and AA rules) on each page in a reduced-motion desktop page and adds the violations to that page's design notes (advice, never fails). It needs `@axe-core/playwright` (`npm install -D @axe-core/playwright` in the studio). Without it the report says `a11y.available: false` and nothing else changes. `qa.axe: false` turns it off.
 - Link and SEO sweep (`seo` in `report.json`): one title per page, one h1, a description and an og:image are notes. A broken internal link, a `/robots.txt` that does not match `indexable` in `site.config.json`, or a missing robots.txt FAIL the gate.
 - Video clips: `npm run assets -- <name>` (`scripts/assets-check.mjs`, needs ffprobe) checks `public/video/*` against the clip rules above: silent, H.264 MP4 with faststart, length range, a poster JPG with the same name, and for a file named `*scrub*` every frame a keyframe. The QA gate runs it and a failure fails the gate. It is the contract the video generator's output must meet.
+
+## Operations (added 2026-11-29)
+
+- Overlap: while one job is in its QA phase, the queue worker may start the next queued job of another site (`queue.overlapQa` in `studio/build-config.json`, on by default). At most two jobs run, and the queue file keeps its single writer. Set it to `false` to go back to strictly one job at a time. Parallel builds of the same site never happen.
+- Spend: `spend.weeklyUsd` and `spend.monthlyUsd` in `studio/build-config.json` are ceilings on AI spend across all sites (0 means none, and both start at 0). The runner refuses a new agent run once either is reached. `npm run costs` prints alerts, and `node scripts/costs.mjs --alerts` exits 1 on one: a site whose AI cost is above its recorded charge, or a ceiling reached.
+- `node scripts/fixtures/prices-check.mjs` reads a stored log (`cost-fixture.jsonl`) and fails when the `prices` table changes, until `EXPECTED_PRICES` and `EXPECTED_USD` in the test are updated on purpose.
+- `npm run status` writes `STATUS.md` from the review, QA and cost records. The old hand-written status is `docs/STATUS-2026-11-22.txt`.
+- CI: `.github/workflows/ci.yml`. `studio/clients.json` (what each client is charged) is in `.gitignore`.

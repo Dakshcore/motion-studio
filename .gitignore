@@ -11,3 +11,4 @@ studio/queue.json
 handover/
 .env*
 !.env.example
+studio/clients.json

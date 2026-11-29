@@ -197,39 +197,61 @@ async function work() {
   });
   if (!mine) return;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // One job at a time runs the agent. While a job is in its QA phase (browser and CPU, no
+  // model), the next job of ANOTHER site may start: a build waits on the API, QA waits on
+  // Playwright, so the two overlap. At most two jobs run, the queue file has this one writer,
+  // and "queue.overlapQa": false in studio/build-config.json turns it off.
+  const overlapQa = readJson(path.join(root, "studio", "build-config.json"), {})?.queue?.overlapQa !== false;
+  const phaseOf = (site) => readJson(path.join(buildDir(site), "status.json"))?.phase;
+  const live = new Set();
+
+  const runJob = async (next) => {
+    const args = [path.join(root, "scripts", "build-runner.mjs"), next.site, "--job", next.id];
+    if (next.fixJob) args.push("--fix", next.fixJob);
+    if (next.stub) args.push("--stub", next.stub);
+    const env = { ...process.env };
+    if (next.stubMode) env.FAKE_MODE = next.stubMode;
+    else delete env.FAKE_MODE;
+    await new Promise((resolve) => {
+      const child = spawn(process.execPath, args, { cwd: root, env, stdio: "ignore", windowsHide: true });
+      child.on("error", resolve);
+      child.on("close", resolve);
+    });
+    // The runner marks its own end. If it was killed first, it never did.
+    markFinished(next.id, "stopped", "The runner ended without finishing (killed or crashed).");
+    closeStatus(next, "The runner ended without finishing (killed or crashed).");
+  };
+
   try {
     for (;;) {
       const next = locked((q) => {
         reconcile(q);
-        if (q.jobs.some((j) => j.state === "running")) return "wait";
         const first = q.jobs.find((j) => j.state === "queued");
         if (!first) return null;
         if (first.foreground) return "wait";
+        const running = q.jobs.filter((j) => j.state === "running");
+        if (running.length) {
+          const free = overlapQa && running.length < 2 && running.every((j) => j.site !== first.site && phaseOf(j.site) === "qa");
+          if (!free) return "wait";
+        }
         // Claimed here, so a cancel that comes after this point has to stop a running job.
         first.state = "running";
         first.startedAt = now();
         first.pid = process.pid;
         return structuredClone(first);
       });
-      if (next === null) break;
+      if (next === null) {
+        // Nothing queued. Stay while a started job runs: it may queue a look pass.
+        if (!live.size) break;
+        await Promise.race([...live, sleep(1000)]);
+        continue;
+      }
       if (next === "wait") {
         await sleep(1000);
         continue;
       }
-      const args = [path.join(root, "scripts", "build-runner.mjs"), next.site, "--job", next.id];
-      if (next.fixJob) args.push("--fix", next.fixJob);
-      if (next.stub) args.push("--stub", next.stub);
-      const env = { ...process.env };
-      if (next.stubMode) env.FAKE_MODE = next.stubMode;
-      else delete env.FAKE_MODE;
-      await new Promise((resolve) => {
-        const child = spawn(process.execPath, args, { cwd: root, env, stdio: "ignore", windowsHide: true });
-        child.on("error", resolve);
-        child.on("close", resolve);
-      });
-      // The runner marks its own end. If it was killed first, it never did.
-      markFinished(next.id, "stopped", "The runner ended without finishing (killed or crashed).");
-      closeStatus(next, "The runner ended without finishing (killed or crashed).");
+      const task = runJob(next).finally(() => live.delete(task));
+      live.add(task);
     }
   } finally {
     locked((q) => {

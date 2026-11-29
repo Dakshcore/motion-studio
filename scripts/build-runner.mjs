@@ -24,6 +24,7 @@ import { activeJob, enqueue, ensureWorker, markFinished, markRunning, myTurn } f
 import { syncPlaceholders } from "./placeholders.mjs";
 import { lookConfig, qaSite } from "./qa-check.mjs";
 import { visualCheck } from "./visual-diff.mjs";
+import { spendGuard } from "./costs.mjs";
 import { appendHistory, readOnly, readReview, scopeReport, setJobState, setStatus } from "./review-lib.mjs";
 
 const args = process.argv.slice(2);
@@ -103,6 +104,11 @@ if (!validName(name) || !fs.existsSync(path.join(siteDir(name), "brief.md"))) fa
 if (!stub && !fs.existsSync(locks)) fail("studio/build-locks.json is missing. The build will not run without its locks.");
 const baseLocks = stub ? null : readJson(locks);
 if (!stub && !baseLocks) fail("studio/build-locks.json is not valid JSON. The build will not run without its locks.");
+
+if (!stub) {
+  const guard = spendGuard();
+  if (!guard.ok) fail(guard.reason);
+}
 
 const dir = buildDir(name);
 const statusFile = path.join(dir, "status.json");
