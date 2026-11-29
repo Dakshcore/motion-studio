@@ -19,7 +19,9 @@
   },
   "qa": {
     "maxPassSeconds": 300,
-    "parallel": 4
+    "parallel": 4,
+    "perf": { "warnKb": 300, "failKb": 500 },
+    "axe": true
   },
   "look": {
     "auto": true,

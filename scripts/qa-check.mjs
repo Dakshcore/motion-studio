@@ -26,6 +26,8 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { checkAssets } from "./assets-check.mjs";
+import { budgetFindings, collectInPage, extrasConfig, runAxe, seoSweep } from "./qa-extras.mjs";
 import { buildDir, cleanEnv, killTree, lockPrint, readJson, sourceHash, root, siteDir, siteRoutes, validName, writeJson } from "./lib.mjs";
 
 const MAX_OVERFLOW = 2;
@@ -521,6 +523,8 @@ async function runPass(browser, pass, url, out, { maxPassSeconds = 0, legacy = f
     await toTop();
     result.blocks = await page.evaluate(findBlocks);
     result.design = await page.evaluate(findDesign, pass.id.startsWith("iphone")).catch(() => []);
+    // JavaScript weight and SEO facts of the page, taken once per page on the desktop motion pass.
+    if (pass.id === "desktop-motion") Object.assign(result, await page.evaluate(collectInPage).catch(() => ({})));
     result.scrollY = await page.evaluate(() => window.scrollY);
     // End CSS transitions and finite CSS animations, and reset endless ones.
     await page.evaluate(() => {
@@ -629,6 +633,9 @@ export async function runGate({ url, out, site = "", routes = ["/"] }) {
   const browser = await chromium.launch();
   const results = new Array(passes.length);
   let look = null;
+  let seo = { pass: true, failures: [], notes: [] };
+  let perfSummary = [];
+  let a11ySummary = null;
   let next = 0;
   const worker = async () => {
     while (next < passes.length) {
@@ -639,6 +646,32 @@ export async function runGate({ url, out, site = "", routes = ["/"] }) {
   try {
     await Promise.all(Array.from({ length: legacy ? 1 : config.parallel }, worker));
     look = await writeLook(browser, results, out, lookConfig());
+
+    // Extra checks (scripts/qa-extras.mjs): JavaScript budget, accessibility rules, links and SEO.
+    const extra = extrasConfig();
+    const routeOf = (r) => r.route ?? "/";
+    for (const r of results.filter((x) => x.id === "desktop-motion" && x.perf)) {
+      const found = budgetFindings(routeOf(r), r.perf.jsBytes, extra);
+      r.perf.kb = found.kb;
+      for (const text of found.warn) (r.design ??= []).push({ kind: "perf", block: "page", text });
+      for (const text of found.fail) {
+        r.failures.push(text);
+        r.problems.push({ kind: "perf", block: "page", text });
+        r.pass = false;
+      }
+    }
+    const allRoutes = [...new Set(["/", ...routes])];
+    const a11y = extra.axe ? await runAxe(browser, base, allRoutes) : { available: false, note: "disabled by qa.axe", pages: [] };
+    for (const pg of a11y.pages) {
+      const target = results.find((x) => x.id === "desktop-reduce" && routeOf(x) === pg.route);
+      if (!target) continue;
+      for (const v of pg.violations) (target.design ??= []).push({ kind: "a11y", block: "page", text: `${v.impact || "issue"}: ${v.help} [${v.id}], ${v.count} element${v.count === 1 ? "" : "s"}${v.target ? `, e.g. ${v.target}` : ""}` });
+    }
+    seo = await seoSweep(base, site, results.filter((x) => x.id === "desktop-motion" && x.seo).map((x) => ({ route: routeOf(x), seo: x.seo })), allRoutes);
+    const home = results.find((x) => x.id === "desktop-motion" && !x.route);
+    if (home) for (const text of seo.notes) (home.design ??= []).push({ kind: "seo", block: "page", text });
+    perfSummary = results.filter((x) => x.id === "desktop-motion" && x.perf).map((x) => ({ route: routeOf(x), kb: x.perf.kb ?? Math.round(x.perf.jsBytes / 1024) }));
+    a11ySummary = { available: a11y.available, ...(a11y.note ? { note: a11y.note } : {}), pages: a11y.pages.map((p) => ({ route: p.route, violations: p.violations.length, ...(p.error ? { error: p.error } : {}) })) };
   } finally {
     await browser.close();
   }
@@ -652,11 +685,14 @@ export async function runGate({ url, out, site = "", routes = ["/"] }) {
     checked: new Date().toISOString(),
     lock: site ? lockPrint(site) : "",
     sourceHash: site ? sourceHash(site) : "",
-    pass: results.every((r) => r.pass),
+    pass: results.every((r) => r.pass) && seo.pass,
     seconds: Math.round((Date.now() - began) / 100) / 10,
     passes: results.filter((r) => !r.route),
     ...(pages.length ? { pages } : {}),
     look,
+    perf: perfSummary,
+    a11y: a11ySummary,
+    seo,
   };
   writeJson(path.join(out, "report.json"), report);
   return report;
@@ -716,6 +752,11 @@ export async function qaSite(name, { build = true } = {}) {
     const routes = siteRoutes(dir);
     const limit = qaConfig().maxRoutes;
     const report = await runGate({ url, out, site: name, routes: routes.slice(0, limit) });
+    // The site's video clips against the clip rules (scripts/assets-check.mjs).
+    const assets = checkAssets(path.join(dir, "public", "video"));
+    report.assets = assets;
+    if (assets.failures.length) report.pass = false;
+    writeJson(path.join(out, "report.json"), report);
     if (routes.length > limit) {
       // Said in the report, so nobody takes a pass for a check of every page.
       report.routesSkipped = routes.slice(limit);
@@ -751,6 +792,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     for (const f of p.failures) console.log(`      ${f}`);
     for (const d of p.design ?? []) console.log(`      note (${d.block}): ${d.text}`);
   }
+  for (const p of report.perf ?? []) console.log(`js    ${p.route}  ${p.kb} kB`);
+  if (report.a11y && !report.a11y.available) console.log(`note  ${report.a11y.note}`);
+  for (const f of report.assets?.failures ?? []) console.log(`FAIL  video: ${f}`);
+  for (const n of report.assets?.notes ?? []) console.log(`note  video: ${n}`);
+  for (const f of report.seo?.failures ?? []) console.log(`FAIL  seo: ${f}`);
+  for (const n of report.seo?.notes ?? []) console.log(`note  seo: ${n}`);
   if (report.routesSkipped?.length) console.log(`NOT CHECKED (over qa.maxRoutes): ${report.routesSkipped.join(", ")}`);
   const tiles = [...(report.look?.passes ?? []), ...(report.look?.pages ?? [])].reduce((n, p) => n + p.tiles.length, 0);
   if (tiles) console.log(`${tiles} look tiles in qa/look`);

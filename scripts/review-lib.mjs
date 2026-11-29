@@ -85,6 +85,8 @@ export function qaProblems(report) {
       for (const item of p.problems ?? []) out.push({ pass: `${p.id} ${page.route}`, route: page.route, kind: item.kind, block: item.block || "page", text: item.text });
     }
   }
+  for (const f of report.assets?.failures ?? []) out.push({ pass: "all", kind: "video", block: "page", text: `video clip: ${f}` });
+  for (const f of report.seo?.failures ?? []) out.push({ pass: "all", kind: "seo", block: "page", text: `link or SEO check: ${f}` });
   if (report.routesSkipped?.length) out.push({ pass: "all", kind: "not-checked", block: "page", text: `These pages were not checked (over qa.maxRoutes): ${report.routesSkipped.join(", ")}` });
   return out;
 }

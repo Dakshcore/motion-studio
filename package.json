@@ -13,6 +13,7 @@
     "build:stop": "node scripts/build-stop.mjs",
     "qa": "node scripts/qa-check.mjs",
     "security": "node scripts/security-check.mjs",
+    "assets": "node scripts/assets-check.mjs",
     "placeholders": "node scripts/placeholders.mjs",
     "publish": "node scripts/publish.mjs",
     "review": "node scripts/review.mjs",
