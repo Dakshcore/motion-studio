@@ -155,12 +155,20 @@ export async function visualCheck(preDir, postDir, flagged, picturesDir) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    for (const after of post.passes) {
-      const before = pre.passes.find((p) => p.id === after.id);
+    // The home page passes keep their plain ids. Every other page is compared too: its
+    // passes are matched by route and pass id, and labelled "<slug>--<pass id>".
+    const pairs = post.passes.map((after) => ({ after, before: pre.passes.find((p) => p.id === after.id), label: after.id }));
+    for (const pg of post.pages ?? []) {
+      const prior = (pre.pages ?? []).find((q) => q.route === pg.route);
+      for (const after of pg.passes ?? []) {
+        pairs.push({ after, before: prior?.passes?.find((p) => p.id === after.id), label: `${pg.slug}--${after.id}`, route: pg.route });
+      }
+    }
+    for (const { after, before, label, route } of pairs) {
       const fileA = before && path.join(preDir, before.screenshot);
       const fileB = path.join(postDir, after.screenshot);
       if (!before || !fs.existsSync(fileA) || !fs.existsSync(fileB)) {
-        result.passes.push({ id: after.id, error: "A screenshot is missing.", blocks: [] });
+        result.passes.push({ id: label, ...(route ? { route } : {}), error: "A screenshot is missing.", blocks: [] });
         continue;
       }
       const a = keyed(before.blocks);
@@ -210,17 +218,17 @@ export async function visualCheck(preDir, postDir, flagged, picturesDir) {
         const entry = { key: x.key, block: x.block, share, moved: x.moved, flagged: isFlagged, animated, changed, kind, warn, why, before: "", after: "" };
         if (kind) {
           fs.mkdirSync(picturesDir, { recursive: true });
-          const stem = `${after.id}-${x.key.replace("#", "-").toLowerCase()}${kind === "moved" ? "-moved" : ""}`.replace(/[^a-z0-9-]/g, "");
+          const stem = `${label}-${x.key.replace("#", "-").toLowerCase()}${kind === "moved" ? "-moved" : ""}`.replace(/[^a-z0-9-]/g, "");
           for (const [side, png] of [["before", x.beforePng], ["after", x.afterPng]]) {
             if (!png) continue;
             fs.writeFileSync(path.join(picturesDir, `${stem}-${side}.png`), Buffer.from(png.split(",")[1], "base64"));
             entry[side] = `${stem}-${side}.png`;
           }
         }
-        if (warn) result.warnings.push({ pass: after.id, block: x.block, key: x.key, share, why });
+        if (warn) result.warnings.push({ pass: label, ...(route ? { route } : {}), block: x.block, key: x.key, share, why });
         return entry;
       });
-      result.passes.push({ id: after.id, pageBefore: compared.before, pageAfter: compared.after, blocks });
+      result.passes.push({ id: label, ...(route ? { route } : {}), pageBefore: compared.before, pageAfter: compared.after, blocks });
     }
   } catch (e) {
     result.ok = false;

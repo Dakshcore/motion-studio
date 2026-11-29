@@ -76,7 +76,7 @@ ${brief}`;
 
 const lookPrompt = (site, brief) => `This is a look pass on a client site that is already built. You are in the site's folder, sites/${site}, inside the motion-studio workspace. Read ../../AGENTS.md ("Rules for blocks") and brief.md first.
 
-The site was built without anyone seeing it. The fix brief below lists pictures of the finished page. This pass is the first look.
+The site was built without anyone seeing it. The fix brief below lists pictures of the finished page. This is the first look at the page, or a second look at the result of the first pass.
 
 Rules for this pass:
 - Open every picture listed under "Look at the page" with the Read tool before changing anything. Compare what you see with brief.md.
@@ -337,6 +337,7 @@ let blocksUsed = [];
 let placeholders = [];
 let preCommit = "";
 let outside = [];
+let scope = null;
 let visual = null;
 let postCommit = "";
 let hasTiles = false;
@@ -454,7 +455,7 @@ try {
   try {
     appendHistory(name, result);
     if (fixJob) {
-      if (preCommit && postCommit) scopeReport(name, preCommit, postCommit, readReview(name).fixJobs.find((j) => j.id === fixJob)?.flagged ?? [], fixJob, visual);
+      if (preCommit && postCommit) scope = scopeReport(name, preCommit, postCommit, readReview(name).fixJobs.find((j) => j.id === fixJob)?.flagged ?? [], fixJob, visual);
       setJobState(name, fixJob, status.state);
       setStatus(name, "in-review", "in-review");
     } else if (status.state === "done" && !readOnly(name)) {
@@ -464,9 +465,15 @@ try {
     status.notes.push(`Review record: ${e.message}`);
     save();
   }
-  // The first look: a build that ended well gets one look pass, queued as a fix job. A fix
-  // never queues another, so this cannot loop. Turn it off with "look": { "auto": false }.
-  if (kind === "build" && status.state === "done" && hasTiles && lookConfig().auto && !readOnly(name) && !args.includes("--no-look")) {
+  // The first look: a build that ended well gets one look pass, queued as a fix job.
+  // "look.maxIterations" (default 1) lets a look pass that changed the source be followed by
+  // another look at the new tiles, up to that many look passes in all. A plain fix never
+  // queues a look, and the cap is counted from review.json, so this cannot loop.
+  // Turn it all off with "look": { "auto": false }.
+  const looksSoFar = () => (readReview(name).fixJobs ?? []).filter((j) => j.look === true).length;
+  const wantsFirstLook = kind === "build" && status.state === "done";
+  const wantsAnotherLook = isLook && status.state === "done" && (scope?.changes?.length ?? 0) > 0 && looksSoFar() < lookConfig().maxIterations;
+  if ((wantsFirstLook || wantsAnotherLook) && hasTiles && lookConfig().auto && !readOnly(name) && !args.includes("--no-look")) {
     const asked = spawnSync(process.execPath, [path.join(root, "scripts", "review.mjs"), "request-fixes", name, "--look", ...(stub ? ["--stub", stub] : [])], { cwd: root, encoding: "utf8", windowsHide: true });
     let answer = null;
     try {

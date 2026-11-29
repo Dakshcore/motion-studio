@@ -28,7 +28,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { buildDir, cleanEnv, head, lockPrint, readJson, root, siteDir, validName, writeJson , securityProblems } from "./lib.mjs";
+import { buildDir, cleanEnv, head, lockPrint, readJson, root, siteDir, validName, writeJson , securityProblems, sourceHash } from "./lib.mjs";
 import { scan } from "./placeholders.mjs";
 import { PASSES, placeholders, qaReport, readOnly, readReview } from "./review-lib.mjs";
 
@@ -83,24 +83,30 @@ if (!report) {
 } else {
   reasons.push(...securityProblems(name, report.checked));
   // The source must not be newer than the report. Same files and rule as publish.mjs.
-  const checked = Date.parse(report.checked);
-  let newest = 0;
-  let newestFile = "";
-  const skipDirs = new Set([".next", ".studio-build", "node_modules", ".git", ".vercel", "out"]);
-  const skipFiles = new Set(["brief.md", "README.md", "review.json", "placeholders.json", "next-env.d.ts", "tsconfig.tsbuildinfo", ".gitignore"]);
-  const walk = (folder) => {
-    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
-      const file = path.join(folder, entry.name);
-      if (entry.isDirectory()) {
-        if (!skipDirs.has(entry.name)) walk(file);
-      } else if (entry.isFile() && !(folder === dir && skipFiles.has(entry.name))) {
-        const time = fs.statSync(file).mtimeMs;
-        if (time > newest) [newest, newestFile] = [time, path.relative(dir, file)];
+  // Content hash of the source, stored at QA time. Reports from before the hash existed
+  // fall back to comparing file times.
+  if (report.sourceHash) {
+    if (report.sourceHash !== sourceHash(name)) reasons.push(`The site changed after its QA report. Run: npm run qa -- ${name}`);
+  } else {
+    const checked = Date.parse(report.checked);
+    let newest = 0;
+    let newestFile = "";
+    const skipDirs = new Set([".next", ".studio-build", "node_modules", ".git", ".vercel", "out"]);
+    const skipFiles = new Set(["brief.md", "README.md", "review.json", "placeholders.json", "next-env.d.ts", "tsconfig.tsbuildinfo", ".gitignore"]);
+    const walk = (folder) => {
+      for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+        const file = path.join(folder, entry.name);
+        if (entry.isDirectory()) {
+          if (!skipDirs.has(entry.name)) walk(file);
+        } else if (entry.isFile() && !(folder === dir && skipFiles.has(entry.name))) {
+          const time = fs.statSync(file).mtimeMs;
+          if (time > newest) [newest, newestFile] = [time, path.relative(dir, file)];
+        }
       }
-    }
-  };
-  walk(dir);
-  if (!Number.isFinite(checked) || newest > checked) reasons.push(`The site changed after its QA report (${newestFile}). Run: npm run qa -- ${name}`);
+    };
+    walk(dir);
+    if (!Number.isFinite(checked) || newest > checked) reasons.push(`The site changed after its QA report (${newestFile}). Run: npm run qa -- ${name}`);
+  }
   if ((report.lock ?? "") !== lockPrint(name)) reasons.push(`package-lock.json changed after the QA report. Run: npm run qa -- ${name}`);
 }
 
@@ -252,6 +258,11 @@ md.push("1. Put this folder in its own Git repository and push it to GitHub, Git
 md.push("2. In Vercel, choose Add New Project and import that repository. Vercel detects Next.js. Leave the build settings as they are.");
 md.push("3. Deploy. Vercel gives the site a `*.vercel.app` address. Add your own domain under the project's Domains settings.");
 md.push("", "You can also deploy from this folder with the Vercel command line (`npx vercel`, then `npx vercel --prod`). Any host that can run `npm run build` and then `npm run start` on Node also works.", "");
+if (has("app/contact/action.ts")) {
+  md.push("## Contact form", "");
+  md.push("The form sends mail through Resend. Set `RESEND_API_KEY`, `CONTACT_TO` and `CONTACT_FROM` as environment variables on your host (never in a file, never with a `NEXT_PUBLIC_` prefix). Until they are set the form tells visitors it is not connected.");
+  md.push("The limit of three messages per address in ten minutes (thirty for the whole site) is kept in the server's memory. On a host that runs several copies of the site, or restarts it often, each copy counts on its own, so a busy site should add the host's own rate limit (for example Vercel's firewall) or move the counts to a shared store such as Upstash.", "");
+}
 md.push("## Change the text", "");
 md.push("Each page is one file. The text is in these files:", "");
 if (pageRoutes.length) for (const r of pageRoutes) md.push(`- \`${r.route}\`: \`${r.file}\``);

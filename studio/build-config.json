@@ -27,7 +27,8 @@
       "desktop-motion",
       "iphone13-motion"
     ],
-    "maxTiles": 10
+    "maxTiles": 10,
+    "maxIterations": 2
   },
   "prices": {
     "sonnet": {

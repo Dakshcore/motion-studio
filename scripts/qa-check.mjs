@@ -26,7 +26,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { buildDir, cleanEnv, killTree, lockPrint, readJson, root, siteDir, siteRoutes, validName, writeJson } from "./lib.mjs";
+import { buildDir, cleanEnv, killTree, lockPrint, readJson, sourceHash, root, siteDir, siteRoutes, validName, writeJson } from "./lib.mjs";
 
 const MAX_OVERFLOW = 2;
 // Page time given to one-shot animations to finish before the screenshot.
@@ -48,7 +48,7 @@ function qaConfig() {
 export function lookConfig() {
   const file = (readJson(path.join(root, "studio", "build-config.json"), {}) ?? {}).look ?? {};
   const passes = Array.isArray(file.passes) ? file.passes.filter((p) => typeof p === "string") : ["desktop-motion", "iphone13-motion"];
-  return { auto: file.auto !== false, passes, maxTiles: Number.isFinite(file.maxTiles) && file.maxTiles > 0 ? Math.round(file.maxTiles) : 10 };
+  return { auto: file.auto !== false, passes, maxTiles: Number.isFinite(file.maxTiles) && file.maxTiles > 0 ? Math.round(file.maxTiles) : 10, maxIterations: Number.isFinite(file.maxIterations) ? Math.min(3, Math.max(1, Math.round(file.maxIterations))) : 1 };
 }
 
 /* Runs in the page. Lists the headings and [data-final] elements a visitor cannot see. */
@@ -651,6 +651,7 @@ export async function runGate({ url, out, site = "", routes = ["/"] }) {
     url,
     checked: new Date().toISOString(),
     lock: site ? lockPrint(site) : "",
+    sourceHash: site ? sourceHash(site) : "",
     pass: results.every((r) => r.pass),
     seconds: Math.round((Date.now() - began) / 100) / 10,
     passes: results.filter((r) => !r.route),

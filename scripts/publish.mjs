@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { buildDir, lockPrint, readJson, siteDir, validName, writeJson , securityProblems } from "./lib.mjs";
+import { buildDir, lockPrint, readJson, siteDir, validName, writeJson , securityProblems, sourceHash } from "./lib.mjs";
 import { syncPlaceholders } from "./placeholders.mjs";
 import { readReview, setStatus } from "./review-lib.mjs";
 
@@ -56,27 +56,29 @@ if (!report) {
   reasons.push(`The latest QA report failed. Fix the site, then run: npm run qa -- ${name}`);
 } else {
   reasons.push(...securityProblems(name, report.checked));
-  const checked = Date.parse(report.checked);
-  let newest = 0;
-  let newestFile = "";
-  // Every file in the site folder that the build can read. Left out: what the build writes,
-  // and the records that are not part of the built site.
-  const skipDirs = new Set([".next", ".studio-build", "node_modules", ".git", ".vercel", "out"]);
-  const skipFiles = new Set(["brief.md", "README.md", "review.json", "placeholders.json", "next-env.d.ts", "tsconfig.tsbuildinfo", ".gitignore"]);
-  const walk = (folder) => {
-    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
-      const file = path.join(folder, entry.name);
-      if (entry.isDirectory()) {
-        if (!skipDirs.has(entry.name)) walk(file);
-      } else if (entry.isFile() && !(folder === dir && skipFiles.has(entry.name))) {
-        const time = fs.statSync(file).mtimeMs;
-        if (time > newest) [newest, newestFile] = [time, path.relative(dir, file)];
+  // Content hash of the source, stored at QA time. Reports from before the hash existed
+  // fall back to comparing file times.
+  if (report.sourceHash) {
+    if (report.sourceHash !== sourceHash(name)) reasons.push(`The site changed after its QA report. Run: npm run qa -- ${name}`);
+  } else {
+    const checked = Date.parse(report.checked);
+    let newest = 0;
+    let newestFile = "";
+    const skipDirs = new Set([".next", ".studio-build", "node_modules", ".git", ".vercel", "out"]);
+    const skipFiles = new Set(["brief.md", "README.md", "review.json", "placeholders.json", "next-env.d.ts", "tsconfig.tsbuildinfo", ".gitignore"]);
+    const walk = (folder) => {
+      for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+        const file = path.join(folder, entry.name);
+        if (entry.isDirectory()) {
+          if (!skipDirs.has(entry.name)) walk(file);
+        } else if (entry.isFile() && !(folder === dir && skipFiles.has(entry.name))) {
+          const time = fs.statSync(file).mtimeMs;
+          if (time > newest) [newest, newestFile] = [time, path.relative(dir, file)];
+        }
       }
-    }
-  };
-  walk(dir);
-  if (!Number.isFinite(checked) || newest > checked) {
-    reasons.push(`The site changed after its QA report (${newestFile}). Run: npm run qa -- ${name}`);
+    };
+    walk(dir);
+    if (!Number.isFinite(checked) || newest > checked) reasons.push(`The site changed after its QA report (${newestFile}). Run: npm run qa -- ${name}`);
   }
   // The root lockfile decides which versions the build installs. The report holds a print
   // of it as this site saw it; other sites' entries are left out of the print.
