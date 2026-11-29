@@ -6,7 +6,9 @@
 //       Any other currency needs --rate. No rate is ever guessed or looked up.
 //   node scripts/costs.mjs <name> --add-extra "<label>" <usd>    a cost that is not AI (domain, stock footage)
 //   node scripts/costs.mjs <name> --remove-extra <id>
+//   node scripts/costs.mjs --alerts             list alerts (a site's AI cost over its charge, a spend ceiling reached); exit 1 if any
 //   add --json to print one JSON object instead of text.
+// Ceilings across all sites: "spend": { "weeklyUsd", "monthlyUsd" } in studio/build-config.json (0 = none). The runner refuses a new AI run past one.
 //
 // Data is in studio/clients.json (COSTS_FILE overrides the path, for tests).
 // An AI run costs `cost` when the agent reported it (costReported), else `costEstimated`, else 0.
@@ -72,8 +74,46 @@ export function clientCosts(name, options = {}) {
     chargedUsd,
     margin,
     marginPct,
+    // The AI cost alone is above what the client pays: worth an alert.
+    overCharge: chargedUsd !== null && aiTotal > chargedUsd,
     updated: rec.updated ?? null,
   };
+}
+
+/** The "spend" key of studio/build-config.json: ceilings in USD across every site. 0 or missing means none. */
+export function spendLimits() {
+  const file = readJson(path.join(root, "studio", "build-config.json"), {})?.spend ?? {};
+  const lim = (v) => (num(v) && v > 0 ? v : 0);
+  return { weeklyUsd: lim(file.weeklyUsd), monthlyUsd: lim(file.monthlyUsd) };
+}
+
+/** AI spend of every site over the last `days` days, from each run's finish time. */
+export function spendSince(days, at = Date.now(), sites = null) {
+  const from = at - days * 24 * 60 * 60 * 1000;
+  let total = 0;
+  for (const name of sites ?? siteNames()) {
+    for (const r of clientCosts(name).runList) if (r.finished && Date.parse(r.finished) >= from) total += r.cost;
+  }
+  return total;
+}
+
+/** Whether a new AI run may start: false with a reason once a weekly or monthly ceiling is reached. */
+export function spendGuard(at = Date.now(), sites = null) {
+  const lim = spendLimits();
+  const week = spendSince(7, at, sites);
+  const month = spendSince(30, at, sites);
+  if (lim.weeklyUsd && week >= lim.weeklyUsd) return { ok: false, reason: `The weekly AI spend ceiling is reached ($${week.toFixed(2)} of $${lim.weeklyUsd}). Raise "spend.weeklyUsd" in studio/build-config.json to go on.`, week, month };
+  if (lim.monthlyUsd && month >= lim.monthlyUsd) return { ok: false, reason: `The monthly AI spend ceiling is reached ($${month.toFixed(2)} of $${lim.monthlyUsd}). Raise "spend.monthlyUsd" in studio/build-config.json to go on.`, week, month };
+  return { ok: true, reason: "", week, month };
+}
+
+/** Alerts across every site: a site whose AI cost passed its charge, and a ceiling that is reached. */
+export function costAlerts() {
+  const out = [];
+  for (const c of allCosts().sites) if (c.overCharge) out.push(`${c.name}: AI cost ${usd(c.aiTotal)} is above the ${usd(c.chargedUsd, 2)} charged`);
+  const g = spendGuard();
+  if (!g.ok) out.push(g.reason);
+  return out;
 }
 
 const sitesRoot = () => path.join(root, "sites");
@@ -137,9 +177,14 @@ function main(argv) {
     process.exit(1);
   };
 
+  if (args[0] === "--alerts") {
+    const alerts = costAlerts();
+    console.log(json ? JSON.stringify({ ok: alerts.length === 0, alerts }) : alerts.length ? alerts.map((a) => `ALERT  ${a}`).join("\n") : "No cost alerts.");
+    process.exit(alerts.length ? 1 : 0);
+  }
   if (!args.length) {
-    const o = allCosts();
-    return done(o, o.sites.length ? table(o.sites) : "No sites yet.");
+    const o = { ...allCosts(), alerts: costAlerts() };
+    return done(o, (o.sites.length ? table(o.sites) : "No sites yet.") + o.alerts.map((a) => `\nALERT  ${a}`).join(""));
   }
   const name = args[0];
   if (!validName(name) || !fs.existsSync(path.join(siteDir(name), "package.json"))) return refuse("That site does not exist.");

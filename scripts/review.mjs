@@ -102,8 +102,11 @@ if (command === "note-add") {
   if (x === null || y === null) refuse("The position must be between 0 and 100 percent.");
   if (text.length < 1 || text.length > 500) refuse("A note needs 1 to 500 characters of text.");
   if (block && !scan(dir).blocksUsed.includes(block)) refuse(`This site does not use a block called "${block}".`);
+  // A note on another page names its route, which must be one the QA report checked.
+  const route = typeof input.route === "string" && input.route ? input.route : "";
+  if (route && !(qaReport(name)?.pages ?? []).some((g) => g.route === route)) refuse(`The QA report has no page ${route}.`);
   const review = readReview(name);
-  const note = { id: newId("note"), pass: input.pass, x, y, text, block, resolved: false };
+  const note = { id: newId("note"), pass: input.pass, x, y, text, block, resolved: false, ...(route ? { route } : {}) };
   review.notes.push(note);
   reopen(review);
   writeReview(name, review);

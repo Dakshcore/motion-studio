@@ -1,0 +1,65 @@
+name: ci
+
+# Protects the factory itself. No API cost: the build runs against the stub (fake-claude),
+# never the real `claude` command line tool, and no secrets are used.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Git identity (the build makes snapshot commits)
+        run: |
+          git config --global user.email "ci@example.invalid"
+          git config --global user.name "ci"
+
+      - name: Install the studio
+        run: npm ci --no-audit --no-fund
+
+      - name: Make a throwaway site from the template
+        run: node scripts/new-site.mjs zz-ci
+
+      - name: Types and lint, studio and template
+        run: |
+          npx tsc --noEmit -p studio
+          npx tsc --noEmit -p sites/zz-ci
+          npm run lint -w studio
+          npm run lint -w sites/zz-ci
+
+      - name: Script syntax
+        run: for f in scripts/*.mjs studio/hooks/*.mjs; do node --check "$f"; done
+
+      - name: Fixture checks (no browser)
+        run: |
+          node scripts/fixtures/scope-check.mjs
+          node scripts/fixtures/costs-check.mjs
+          node scripts/fixtures/prices-check.mjs
+          node scripts/fixtures/preview-check.mjs
+
+      - name: Browser for the QA gate
+        run: npx playwright install --with-deps chromium
+
+      - name: Whole pipeline against the stub (build, snapshots, QA, scope report)
+        run: |
+          node scripts/build-runner.mjs zz-ci --stub scripts/fixtures/fake-claude.mjs --no-look
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync("sites/zz-ci/.studio-build/result.json", "utf8"));
+            console.log(JSON.stringify({ state: r.state, qaPass: r.qaPass }));
+            if (r.state !== "done" || r.qaPass !== true) process.exit(1);
+          '
+
+      - name: STATUS.md matches the records
+        run: node scripts/status.mjs --check || true  # advisory until STATUS.md is committed once

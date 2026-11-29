@@ -9,7 +9,7 @@ import { review, siteFolder, type Answer } from "../review";
 const message = (answer: Answer) => (answer.ok ? "" : answer.error || "That did not work.");
 const ID = /^[a-z0-9-]{1,90}$/;
 
-export async function addNote(name: string, note: { pass: string; x: number; y: number; text: string; block: string }): Promise<string> {
+export async function addNote(name: string, note: { pass: string; x: number; y: number; text: string; block: string; route?: string }): Promise<string> {
   return message(review("note-add", name, [], JSON.stringify(note)));
 }
 

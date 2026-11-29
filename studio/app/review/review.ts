@@ -40,7 +40,7 @@ export type ReviewState = {
   gates: { qaPass: boolean; qaStale?: boolean; openPlaceholders: number; openNotes: number; reasons: string[]; canApprove: boolean };
   job: { kind?: string; state: string; phase: string; turns: number; answers?: number; toolResults?: number; cost: number; costEstimated?: number; last: string; reason?: string; limits?: { maxTurns: number; maxCostUsd: number; maxMinutes: number } } | null;
   jobRunning: boolean;
-  scope: { job: string; flagged: string[]; changes: Change[]; outside: Change[]; warning: boolean; limits: string; visual?: Visual | null; visualWarnings?: { pass: string; block: string; key: string; share: number; why: string }[] } | null;
+  scope: { job: string; flagged: string[]; changes: Change[]; outside: Change[]; serverFiles?: { file: string; why: string }[]; serverReview?: string; warning: boolean; limits: string; visual?: Visual | null; visualWarnings?: { pass: string; block: string; key: string; share: number; why: string }[] } | null;
 };
 
 export type VisualBlock = { key: string; block: string; share: number; flagged: boolean; changed: boolean; kind?: "pixels" | "moved" | ""; moved?: { dx: number; dy: number; dw: number; dh: number } | null; warn: boolean; why: string; before: string; after: string };

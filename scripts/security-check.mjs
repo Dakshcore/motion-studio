@@ -16,7 +16,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import net from "node:net";
 import path from "node:path";
-import { buildDir, cleanEnv, git, killTree, readJson, root, siteDir, siteRoutes, validName, writeJson } from "./lib.mjs";
+import { buildDir, cleanEnv, git, killTree, readJson, root, siteDir, sourceHash, siteRoutes, validName, writeJson } from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const name = args.find((a) => !a.startsWith("--"));
@@ -383,7 +383,7 @@ for (const r of results) {
 }
 const count = (kind) => results.filter((r) => r.kind === kind).length;
 const ok = count("FAIL") === 0;
-writeJson(path.join(buildDir(name), "security.json"), { site: name, checked: new Date().toISOString(), pass: ok, results });
+writeJson(path.join(buildDir(name), "security.json"), { site: name, checked: new Date().toISOString(), pass: ok, sourceHash: sourceHash(name), results });
 console.log(`\n${count("pass")} pass, ${count("FAIL")} fail, ${count("note")} note, ${count("n/a")} not applicable`);
 console.log(`Security check: ${ok ? "pass" : "FAIL"}`);
 process.exit(ok ? 0 : 1);

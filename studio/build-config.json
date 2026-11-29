@@ -9,7 +9,8 @@
     "maxMinutes": 8
   },
   "queue": {
-    "pruneDays": 14
+    "pruneDays": 14,
+    "overlapQa": true
   },
   "scope": {
     "visualThreshold": 0.005,
@@ -19,7 +20,12 @@
   },
   "qa": {
     "maxPassSeconds": 300,
-    "parallel": 4
+    "parallel": 4,
+    "perf": {
+      "warnKb": 300,
+      "failKb": 500
+    },
+    "axe": true
   },
   "look": {
     "auto": true,
@@ -27,7 +33,8 @@
       "desktop-motion",
       "iphone13-motion"
     ],
-    "maxTiles": 10
+    "maxTiles": 10,
+    "maxIterations": 2
   },
   "prices": {
     "sonnet": {
@@ -37,5 +44,9 @@
       "cacheWrite5mPerM": 2.5,
       "cacheWrite1hPerM": 4
     }
+  },
+  "spend": {
+    "weeklyUsd": 0,
+    "monthlyUsd": 0
   }
 }

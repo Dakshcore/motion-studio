@@ -55,15 +55,23 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
-  const passes = state.qa?.passes ?? [];
-  const [passId, setPassId] = useState(passes[0]?.id ?? "");
+  const homePasses = state.qa?.passes ?? [];
+  const otherPage = state.qa?.pages?.find((g) => g.slug === pageSlug);
+  const passes = otherPage ? otherPage.passes : homePasses;
+  const [passId, setPassId] = useState(homePasses[0]?.id ?? "");
   const [requestFile, setRequestFile] = useState("");
-  const [draft, setDraft] = useState<{ pass: string; x: number; y: number; text: string; block: string } | null>(null);
+  const [draft, setDraft] = useState<{ pass: string; x: number; y: number; text: string; block: string; route?: string } | null>(null);
+  // "" is the home page. Another value is the slug of one of the other checked pages.
+  const [pageSlug, setPageSlug] = useState("");
 
   const { name, review, gates, readOnly, jobRunning } = state;
   const current = passes.find((p) => p.id === passId) ?? passes[0];
   const stamp = encodeURIComponent(state.qa?.checked ?? "");
-  const shot = (file: string) => `/new/shot?name=${name}&file=${file}&v=${stamp}`;
+  const shot = (file: string) => {
+    // A picture of another page is "pages/<slug>/<pass>.png" in the report; the route wants the parts apart.
+    const m = /^pages\/([A-Za-z0-9-]+)\/([a-z0-9-]+\.png)$/.exec(file);
+    return m ? `/new/shot?name=${name}&page=${m[1]}&file=${m[2]}&v=${stamp}` : `/new/shot?name=${name}&file=${file}&v=${stamp}`;
+  };
   const openNotes = review.notes.filter((n) => !n.resolved);
   const canAsk = !readOnly && !jobRunning && (state.problems.length > 0 || gates.openPlaceholders > 0 || openNotes.length > 0);
 
@@ -88,7 +96,7 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
     const x = Math.round(((event.clientX - box.left) / box.width) * 10000) / 100;
     const y = Math.round(((event.clientY - box.top) / box.height) * 10000) / 100;
     const guess = blockAt(current.blocks, x, y);
-    setDraft({ pass: current.id, x, y, text: "", block: state.blocksUsed.includes(guess) ? guess : "" });
+    setDraft({ pass: current.id, x, y, text: "", block: state.blocksUsed.includes(guess) ? guess : "", ...(otherPage ? { route: otherPage.route } : {}) });
   };
 
   return (
@@ -177,11 +185,13 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
 
             {state.qa?.pages?.length ? (
               <div className="mt-8" data-other-pages>
-                <p className="mb-3 text-[15px] text-muted">Other pages. Each had the same four passes. Open a picture to see the whole page. Notes are pinned on the home page only.</p>
+                <p className="mb-3 text-[15px] text-muted">Other pages. Each had the same four passes. Choose a page to pin notes on its pictures, or open a picture to see the whole page.</p>
                 <ul>
                   {state.qa.pages.map((g) => (
                     <li key={g.route} className="flex flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-line py-3">
-                      <span className="font-mono text-[13px]">{g.route}</span>
+                      <button type="button" className={`font-mono text-[13px] underline ${g.slug === pageSlug ? "text-ink" : "text-muted"}`} onClick={() => (setPageSlug(g.slug), setPassId(g.passes[0]?.id ?? ""), setDraft(null))} data-page={g.slug}>
+                        {g.route}
+                      </button>
                       <Tag ok={g.pass}>{g.pass ? "pass" : "fail"}</Tag>
                       {g.passes.map((p) => (
                         <a key={p.id} href={`/new/shot?name=${name}&page=${g.slug}&file=${p.id}.png&v=${stamp}`} target="_blank" rel="noreferrer" className="font-mono text-[12px] text-muted underline hover:text-ink">
@@ -207,7 +217,7 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
                     <img src={shot(current.screenshot)} alt={`${PASS_NAMES[current.id] ?? current.id} full page`} className="block w-full border border-line" />
                   </div>
                   {review.notes
-                    .filter((n) => n.pass === current.id && !n.route)
+                    .filter((n) => n.pass === current.id && (n.route ?? "") === (otherPage?.route ?? ""))
                     .map((n, i) => (
                       <span
                         key={n.id}
@@ -219,7 +229,7 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
                         {i + 1}
                       </span>
                     ))}
-                  {draft && draft.pass === current.id ? (
+                  {draft && draft.pass === current.id && (draft.route ?? "") === (otherPage?.route ?? "") ? (
                     <>
                       <span className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink bg-accent" style={{ left: `${draft.x}%`, top: `${draft.y}%` }} />
                       <form
@@ -390,6 +400,16 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
       {/* ---------------------------------------------------------- scope of the last fix */}
       {state.scope ? (
         <Section title="Last fix: scope" count={state.scope.warning ? `${state.scope.outside.length} outside, ${state.scope.visualWarnings?.length ?? 0} visual` : "inside the flagged blocks"}>
+          {state.scope.serverFiles?.length ? (
+            <div className="mb-4 border border-accent px-4 py-3 text-[15px] leading-[1.45] text-accent" data-server-files>
+              Server files touched: the owner must review these before approving.
+              <ul className="mt-2 font-mono text-[13px]">
+                {state.scope.serverFiles.map((f) => (
+                  <li key={f.file}>{f.file} ({f.why})</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {state.scope.warning ? (
             <p className="mb-4 border border-accent px-4 py-3 text-[15px] leading-[1.45] text-accent" data-scope-warning>
               Warning: the fix changed something outside the flagged blocks ({state.scope.flagged.join(", ") || "none"}). Check these before you approve.

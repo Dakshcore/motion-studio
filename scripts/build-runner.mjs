@@ -24,6 +24,7 @@ import { activeJob, enqueue, ensureWorker, markFinished, markRunning, myTurn } f
 import { syncPlaceholders } from "./placeholders.mjs";
 import { lookConfig, qaSite } from "./qa-check.mjs";
 import { visualCheck } from "./visual-diff.mjs";
+import { spendGuard } from "./costs.mjs";
 import { appendHistory, readOnly, readReview, scopeReport, setJobState, setStatus } from "./review-lib.mjs";
 
 const args = process.argv.slice(2);
@@ -76,7 +77,7 @@ ${brief}`;
 
 const lookPrompt = (site, brief) => `This is a look pass on a client site that is already built. You are in the site's folder, sites/${site}, inside the motion-studio workspace. Read ../../AGENTS.md ("Rules for blocks") and brief.md first.
 
-The site was built without anyone seeing it. The fix brief below lists pictures of the finished page. This pass is the first look.
+The site was built without anyone seeing it. The fix brief below lists pictures of the finished page. This is the first look at the page, or a second look at the result of the first pass.
 
 Rules for this pass:
 - Open every picture listed under "Look at the page" with the Read tool before changing anything. Compare what you see with brief.md.
@@ -101,10 +102,33 @@ const fail = (message) => {
 
 if (!validName(name) || !fs.existsSync(path.join(siteDir(name), "brief.md"))) fail("That site does not exist.");
 if (!stub && !fs.existsSync(locks)) fail("studio/build-locks.json is missing. The build will not run without its locks.");
-if (!stub && !readJson(locks)) fail("studio/build-locks.json is not valid JSON. The build will not run without its locks.");
+const baseLocks = stub ? null : readJson(locks);
+if (!stub && !baseLocks) fail("studio/build-locks.json is not valid JSON. The build will not run without its locks.");
+
+if (!stub) {
+  const guard = spendGuard();
+  if (!guard.ok) fail(guard.reason);
+}
 
 const dir = buildDir(name);
 const statusFile = path.join(dir, "status.json");
+// The locks the agent runs under are written per run, with paths resolved for this machine,
+// into .studio-build (which the agent cannot touch). studio/build-locks.json stays as the
+// readable reference for the permissions.
+const runLocks = path.join(dir, "locks.json");
+if (baseLocks) {
+  fs.mkdirSync(dir, { recursive: true });
+  const hook = (file) => `node "${path.join(root, "studio", "hooks", file).replace(/\\/g, "/")}"`;
+  writeJson(runLocks, {
+    permissions: baseLocks.permissions,
+    hooks: {
+      PreToolUse: [
+        { matcher: "Edit|Write|MultiEdit|NotebookEdit", hooks: [{ type: "command", command: hook("deny-outside-scope.mjs") }] },
+        { matcher: "Bash|PowerShell", hooks: [{ type: "command", command: hook("deny-other-commands.mjs") }] },
+      ],
+    },
+  });
+}
 const before = readJson(statusFile);
 if (!queueId && before?.state === "running" && alive(before.runnerPid)) fail("A build of this site is already running.");
 if (!queueId && activeJob(name)) fail("A job for this site is already queued or running.");
@@ -230,14 +254,14 @@ function runClaude() {
       // The command line holds only fixed text and checked numbers. The prompt goes in through stdin.
       const command = [
         `claude -p --model ${config.model} --permission-mode acceptEdits`,
-        `--settings "${locks}"`,
+        `--settings "${runLocks}"`,
         `--max-budget-usd ${config.maxCostUsd}`,
         // Partial messages carry the token count of each answer as it ends (message_delta).
         "--output-format stream-json --verbose --include-partial-messages",
         "--allowedTools",
         ...TOOLS.map((t) => `"${t}"`),
       ].join(" ");
-      child = spawn(command, { cwd: siteDir(name), env, shell: true, windowsHide: true, stdio: ["pipe", "pipe", err] });
+      child = spawn(command, { cwd: siteDir(name), env, shell: true, detached: process.platform !== "win32", windowsHide: true, stdio: ["pipe", "pipe", err] });
     }
     status.childPid = child.pid ?? null;
     status.phase = "build";
@@ -319,6 +343,7 @@ let blocksUsed = [];
 let placeholders = [];
 let preCommit = "";
 let outside = [];
+let scope = null;
 let visual = null;
 let postCommit = "";
 let hasTiles = false;
@@ -436,7 +461,7 @@ try {
   try {
     appendHistory(name, result);
     if (fixJob) {
-      if (preCommit && postCommit) scopeReport(name, preCommit, postCommit, readReview(name).fixJobs.find((j) => j.id === fixJob)?.flagged ?? [], fixJob, visual);
+      if (preCommit && postCommit) scope = scopeReport(name, preCommit, postCommit, readReview(name).fixJobs.find((j) => j.id === fixJob)?.flagged ?? [], fixJob, visual);
       setJobState(name, fixJob, status.state);
       setStatus(name, "in-review", "in-review");
     } else if (status.state === "done" && !readOnly(name)) {
@@ -446,9 +471,15 @@ try {
     status.notes.push(`Review record: ${e.message}`);
     save();
   }
-  // The first look: a build that ended well gets one look pass, queued as a fix job. A fix
-  // never queues another, so this cannot loop. Turn it off with "look": { "auto": false }.
-  if (kind === "build" && status.state === "done" && hasTiles && lookConfig().auto && !readOnly(name) && !args.includes("--no-look")) {
+  // The first look: a build that ended well gets one look pass, queued as a fix job.
+  // "look.maxIterations" (default 1) lets a look pass that changed the source be followed by
+  // another look at the new tiles, up to that many look passes in all. A plain fix never
+  // queues a look, and the cap is counted from review.json, so this cannot loop.
+  // Turn it all off with "look": { "auto": false }.
+  const looksSoFar = () => (readReview(name).fixJobs ?? []).filter((j) => j.look === true).length;
+  const wantsFirstLook = kind === "build" && status.state === "done";
+  const wantsAnotherLook = isLook && status.state === "done" && (scope?.changes?.length ?? 0) > 0 && looksSoFar() < lookConfig().maxIterations;
+  if ((wantsFirstLook || wantsAnotherLook) && hasTiles && lookConfig().auto && !readOnly(name) && !args.includes("--no-look")) {
     const asked = spawnSync(process.execPath, [path.join(root, "scripts", "review.mjs"), "request-fixes", name, "--look", ...(stub ? ["--stub", stub] : [])], { cwd: root, encoding: "utf8", windowsHide: true });
     let answer = null;
     try {

@@ -85,6 +85,8 @@ export function qaProblems(report) {
       for (const item of p.problems ?? []) out.push({ pass: `${p.id} ${page.route}`, route: page.route, kind: item.kind, block: item.block || "page", text: item.text });
     }
   }
+  for (const f of report.assets?.failures ?? []) out.push({ pass: "all", kind: "video", block: "page", text: `video clip: ${f}` });
+  for (const f of report.seo?.failures ?? []) out.push({ pass: "all", kind: "seo", block: "page", text: `link or SEO check: ${f}` });
   if (report.routesSkipped?.length) out.push({ pass: "all", kind: "not-checked", block: "page", text: `These pages were not checked (over qa.maxRoutes): ${report.routesSkipped.join(", ")}` });
   return out;
 }
@@ -247,6 +249,22 @@ export function scopeReport(name, pre, post, flagged, job = "", visual = null) {
   }
 
   const outside = changes.filter((c) => !c.inScope);
+
+  // Server-side code runs with the host's secrets and handles visitor input, so a human
+  // reads every change to it before approving, whatever block it sits in.
+  const SERVER_FILE = /(^|\/)(action|actions|middleware|proxy|route|limit)\.(ts|js|mjs)$|^(next\.config\.(ts|js|mjs)|package\.json|package-lock\.json)$|^app\/api\//;
+  const serverFiles = [];
+  for (const full of files) {
+    const file = full.replace(prefix, "");
+    if (IGNORED.has(file)) continue;
+    let why = SERVER_FILE.test(file) ? "server, headers or build configuration" : "";
+    if (!why && /\.(ts|tsx|js|jsx|mjs)$/.test(file)) {
+      const after = git("show", `${post}:${full}`);
+      if (after.status === 0 && /^\s*["']use server["']/m.test(after.stdout)) why = 'contains "use server"';
+    }
+    if (why) serverFiles.push({ file, why });
+  }
+
   const report = {
     site: name,
     job,
@@ -256,9 +274,11 @@ export function scopeReport(name, pre, post, flagged, job = "", visual = null) {
     flagged: [...flaggedSet],
     changes,
     outside,
+    serverFiles,
+    serverReview: serverFiles.length ? "Server files touched. The owner must review these before approving." : "",
     visual,
     visualWarnings: visual?.warnings ?? [],
-    warning: outside.length > 0 || (visual?.warnings?.length ?? 0) > 0,
+    warning: outside.length > 0 || serverFiles.length > 0 || (visual?.warnings?.length ?? 0) > 0,
     limits:
       "Advice only. Source: each changed line of a .tsx or .jsx file is given to the JSX element of the block it sits in, read with the " +
       "TypeScript compiler; a line inside nested blocks is in scope when any block on its path was flagged. Changes to shared files " +

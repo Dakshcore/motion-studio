@@ -24,15 +24,30 @@ export const buildDir = (name) => path.join(siteDir(name), ".studio-build");
 export function siteRoutes(dir) {
   const app = path.join(dir, "app");
   const routes = new Set();
+  const dynamic = [];
   if (!fs.existsSync(app)) return ["/"];
   for (const entry of fs.readdirSync(app, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !/^page\.(tsx|jsx|ts|js|mdx)$/.test(entry.name)) continue;
     const parts = path.relative(app, entry.parentPath).split(path.sep).filter(Boolean);
-    if (parts.some((p) => p.includes("[") || p.startsWith("_") || p.startsWith("@"))) continue;
+    if (parts.some((p) => p.startsWith("_") || p.startsWith("@"))) continue;
     const kept = parts.filter((p) => !/^\(.*\)$/.test(p));
-    routes.add("/" + kept.join("/"));
+    if (parts.some((p) => p.includes("["))) dynamic.push(kept);
+    else routes.add("/" + kept.join("/"));
   }
   routes.add("/");
+  // A [dynamic] page is checked at one sample address the brief gives, e.g.
+  //   - Sample routes: /work/example, /blog/hello-world
+  // An address counts only when it fits one of the site's dynamic page patterns.
+  try {
+    const brief = fs.readFileSync(path.join(dir, "brief.md"), "utf8");
+    const line = /^[-*]\s*Sample routes:\s*(.+)$/im.exec(brief)?.[1] ?? "";
+    for (const raw of line.split(",").map((x) => x.trim()).filter(Boolean)) {
+      if (!/^\/[A-Za-z0-9._~\/-]*$/.test(raw) || raw.includes("..") || raw.includes("//")) continue;
+      const segs = raw.split("/").filter(Boolean);
+      const fits = dynamic.some((pat) => pat.length === segs.length && pat.every((seg, i) => (seg.startsWith("[") && seg.endsWith("]") ? true : seg === segs[i])));
+      if (fits) routes.add("/" + segs.join("/"));
+    }
+  } catch {}
   return [...routes].sort((a, b) => (a === "/" ? -1 : b === "/" ? 1 : a < b ? -1 : 1));
 }
 
@@ -82,11 +97,67 @@ export function killTree(pid) {
   }
 }
 
-/** The environment for a build: none of the settings of the studio's dev server or of a Claude session. */
+/**
+ * The environment for a build: an allowlist. Anything not named here (API keys, tokens,
+ * cloud credentials, the studio's own dev-server and Claude session settings) is dropped,
+ * so a build or a page rendered at build time cannot read or send it.
+ */
+const ENV_ALLOW = new Set(
+  [
+    "PATH", "PATHEXT", "COMSPEC", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "TEMP", "TMP", "TMPDIR",
+    "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA",
+    "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMDATA", "PROGRAMW6432",
+    "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "LANG", "LC_ALL", "TERM", "SHELL", "USER", "LOGNAME",
+  ].map((k) => k.toUpperCase()),
+);
 export function cleanEnv() {
-  const env = { ...process.env };
-  for (const key of Object.keys(env)) if (/^(CLAUDE|ANTHROPIC|NODE_ENV$|__NEXT|NEXT_|TURBOPACK|PORT$)/i.test(key)) delete env[key];
+  const env = {};
+  for (const [key, value] of Object.entries(process.env)) if (ENV_ALLOW.has(key.toUpperCase())) env[key] = value;
   return env;
+}
+
+/**
+ * A SHA-256 of every file in a site that the build can read (path and bytes, sorted).
+ * Same file set as the old mtime walk: what the build writes and the studio's own
+ * records are left out. Unlike a modification time it cannot be fooled by touch,
+ * clock skew or a checkout, and an edit that is undone gives the same hash again.
+ */
+export function sourceHash(name) {
+  const dir = siteDir(name);
+  const skipDirs = new Set([".next", ".studio-build", "node_modules", ".git", ".vercel", "out"]);
+  const skipFiles = new Set(["brief.md", "README.md", "review.json", "placeholders.json", "next-env.d.ts", "tsconfig.tsbuildinfo", ".gitignore"]);
+  const files = [];
+  const walk = (folder) => {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      const file = path.join(folder, entry.name);
+      if (entry.isDirectory()) {
+        if (!skipDirs.has(entry.name)) walk(file);
+      } else if (entry.isFile() && !(folder === dir && skipFiles.has(entry.name))) files.push(file);
+    }
+  };
+  walk(dir);
+  const rel = files.map((f) => path.relative(dir, f).split(path.sep).join("/")).sort();
+  const h = crypto.createHash("sha256");
+  for (const r of rel) h.update(r).update("\0").update(fs.readFileSync(path.join(dir, r))).update("\0");
+  return h.digest("hex");
+}
+
+/**
+ * Why the security check blocks a gate, as a list of reasons (empty when it is fine).
+ * It must exist, have passed, and be newer than the QA report.
+ */
+export function securityProblems(name, qaChecked) {
+  const sec = readJson(path.join(buildDir(name), "security.json"));
+  const fix = `Run: npm run security -- ${name}`;
+  if (!sec) return [`There is no security check. ${fix}`];
+  const failed = (sec.results ?? []).filter((r) => r.kind === "FAIL");
+  const out = [];
+  if (sec.pass !== true || failed.length) out.push(`The security check failed${failed.length ? ` (${failed.length} item${failed.length > 1 ? "s" : ""})` : ""}. Fix the site, then ${fix.toLowerCase()}`);
+  const secTime = Date.parse(sec.checked);
+  const qaTime = Date.parse(qaChecked ?? "");
+  if (!Number.isFinite(secTime) || (Number.isFinite(qaTime) && secTime < qaTime)) out.push(`The security check is older than the QA report. ${fix}`);
+  if (sec.sourceHash && sec.sourceHash !== sourceHash(name)) out.push(`The site changed after the security check. ${fix}`);
+  return out;
 }
 
 /**
