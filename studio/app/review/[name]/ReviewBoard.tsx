@@ -390,6 +390,16 @@ export function ReviewBoard({ state }: { state: ReviewState }) {
       {/* ---------------------------------------------------------- scope of the last fix */}
       {state.scope ? (
         <Section title="Last fix: scope" count={state.scope.warning ? `${state.scope.outside.length} outside, ${state.scope.visualWarnings?.length ?? 0} visual` : "inside the flagged blocks"}>
+          {state.scope.serverFiles?.length ? (
+            <div className="mb-4 border border-accent px-4 py-3 text-[15px] leading-[1.45] text-accent" data-server-files>
+              Server files touched: the owner must review these before approving.
+              <ul className="mt-2 font-mono text-[13px]">
+                {state.scope.serverFiles.map((f) => (
+                  <li key={f.file}>{f.file} ({f.why})</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {state.scope.warning ? (
             <p className="mb-4 border border-accent px-4 py-3 text-[15px] leading-[1.45] text-accent" data-scope-warning>
               Warning: the fix changed something outside the flagged blocks ({state.scope.flagged.join(", ") || "none"}). Check these before you approve.

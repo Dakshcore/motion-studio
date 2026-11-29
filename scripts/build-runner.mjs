@@ -101,10 +101,28 @@ const fail = (message) => {
 
 if (!validName(name) || !fs.existsSync(path.join(siteDir(name), "brief.md"))) fail("That site does not exist.");
 if (!stub && !fs.existsSync(locks)) fail("studio/build-locks.json is missing. The build will not run without its locks.");
-if (!stub && !readJson(locks)) fail("studio/build-locks.json is not valid JSON. The build will not run without its locks.");
+const baseLocks = stub ? null : readJson(locks);
+if (!stub && !baseLocks) fail("studio/build-locks.json is not valid JSON. The build will not run without its locks.");
 
 const dir = buildDir(name);
 const statusFile = path.join(dir, "status.json");
+// The locks the agent runs under are written per run, with paths resolved for this machine,
+// into .studio-build (which the agent cannot touch). studio/build-locks.json stays as the
+// readable reference for the permissions.
+const runLocks = path.join(dir, "locks.json");
+if (baseLocks) {
+  fs.mkdirSync(dir, { recursive: true });
+  const hook = (file) => `node "${path.join(root, "studio", "hooks", file).replace(/\\/g, "/")}"`;
+  writeJson(runLocks, {
+    permissions: baseLocks.permissions,
+    hooks: {
+      PreToolUse: [
+        { matcher: "Edit|Write|MultiEdit|NotebookEdit", hooks: [{ type: "command", command: hook("deny-outside-scope.mjs") }] },
+        { matcher: "Bash|PowerShell", hooks: [{ type: "command", command: hook("deny-other-commands.mjs") }] },
+      ],
+    },
+  });
+}
 const before = readJson(statusFile);
 if (!queueId && before?.state === "running" && alive(before.runnerPid)) fail("A build of this site is already running.");
 if (!queueId && activeJob(name)) fail("A job for this site is already queued or running.");
@@ -230,14 +248,14 @@ function runClaude() {
       // The command line holds only fixed text and checked numbers. The prompt goes in through stdin.
       const command = [
         `claude -p --model ${config.model} --permission-mode acceptEdits`,
-        `--settings "${locks}"`,
+        `--settings "${runLocks}"`,
         `--max-budget-usd ${config.maxCostUsd}`,
         // Partial messages carry the token count of each answer as it ends (message_delta).
         "--output-format stream-json --verbose --include-partial-messages",
         "--allowedTools",
         ...TOOLS.map((t) => `"${t}"`),
       ].join(" ");
-      child = spawn(command, { cwd: siteDir(name), env, shell: true, windowsHide: true, stdio: ["pipe", "pipe", err] });
+      child = spawn(command, { cwd: siteDir(name), env, shell: true, detached: process.platform !== "win32", windowsHide: true, stdio: ["pipe", "pipe", err] });
     }
     status.childPid = child.pid ?? null;
     status.phase = "build";

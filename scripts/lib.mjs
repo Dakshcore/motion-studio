@@ -82,11 +82,40 @@ export function killTree(pid) {
   }
 }
 
-/** The environment for a build: none of the settings of the studio's dev server or of a Claude session. */
+/**
+ * The environment for a build: an allowlist. Anything not named here (API keys, tokens,
+ * cloud credentials, the studio's own dev-server and Claude session settings) is dropped,
+ * so a build or a page rendered at build time cannot read or send it.
+ */
+const ENV_ALLOW = new Set(
+  [
+    "PATH", "PATHEXT", "COMSPEC", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "TEMP", "TMP", "TMPDIR",
+    "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA",
+    "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMDATA", "PROGRAMW6432",
+    "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "LANG", "LC_ALL", "TERM", "SHELL", "USER", "LOGNAME",
+  ].map((k) => k.toUpperCase()),
+);
 export function cleanEnv() {
-  const env = { ...process.env };
-  for (const key of Object.keys(env)) if (/^(CLAUDE|ANTHROPIC|NODE_ENV$|__NEXT|NEXT_|TURBOPACK|PORT$)/i.test(key)) delete env[key];
+  const env = {};
+  for (const [key, value] of Object.entries(process.env)) if (ENV_ALLOW.has(key.toUpperCase())) env[key] = value;
   return env;
+}
+
+/**
+ * Why the security check blocks a gate, as a list of reasons (empty when it is fine).
+ * It must exist, have passed, and be newer than the QA report.
+ */
+export function securityProblems(name, qaChecked) {
+  const sec = readJson(path.join(buildDir(name), "security.json"));
+  const fix = `Run: npm run security -- ${name}`;
+  if (!sec) return [`There is no security check. ${fix}`];
+  const failed = (sec.results ?? []).filter((r) => r.kind === "FAIL");
+  const out = [];
+  if (sec.pass !== true || failed.length) out.push(`The security check failed${failed.length ? ` (${failed.length} item${failed.length > 1 ? "s" : ""})` : ""}. Fix the site, then ${fix.toLowerCase()}`);
+  const secTime = Date.parse(sec.checked);
+  const qaTime = Date.parse(qaChecked ?? "");
+  if (!Number.isFinite(secTime) || (Number.isFinite(qaTime) && secTime < qaTime)) out.push(`The security check is older than the QA report. ${fix}`);
+  return out;
 }
 
 /**

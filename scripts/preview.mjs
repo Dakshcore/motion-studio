@@ -13,7 +13,7 @@
 // Both print one JSON object. Exit 1 means it refused: see "error" and "problems".
 import fs from "node:fs";
 import path from "node:path";
-import { buildDir, readJson, root, siteDir, siteRoutes, validName, writeJson } from "./lib.mjs";
+import { buildDir, readJson, root, siteDir, siteRoutes, validName, writeJson, securityProblems } from "./lib.mjs";
 import { scan } from "./placeholders.mjs";
 import { qaReport, readOnly, readReview, writeReview } from "./review-lib.mjs";
 
@@ -47,6 +47,7 @@ if (command === "link") {
   if (!report) problems.push(`There is no QA report. Run: npm run qa -- ${name}`);
   else if (report.stale) problems.push(`QA is out of date. Run: npm run qa -- ${name}`);
   else if (report.pass !== true) problems.push("The latest QA report failed. A broken site is not sent to a client.");
+  if (report && !report.stale && report.pass === true) problems.push(...securityProblems(name, report.checked));
   if (problems.length) refuse("The preview was not prepared. Nothing was changed.", problems);
 
   if (config.comments !== true) writeJson(configFile, { ...config, comments: true });

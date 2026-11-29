@@ -11,7 +11,12 @@ import path from "node:path";
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 // Inside the site folder, but not the build's to change: its own log and status, and the
 // switch that lets search engines in.
-const PROTECTED = [".studio-build", "site.config.json", "review.json", "placeholders.json"];
+const PROTECTED = [
+  ".studio-build", "site.config.json", "review.json", "placeholders.json",
+  // Build scripts and security headers: running "npm run build" executes these, so the
+  // agent never changes them.
+  "package.json", "package-lock.json", "next.config.ts", "next.config.js", "next.config.mjs", "eslint.config.mjs",
+];
 
 const deny = (reason) => {
   process.stderr.write(`Blocked by the studio build lock: ${reason}\n`);

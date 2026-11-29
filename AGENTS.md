@@ -29,6 +29,7 @@ A private workspace for building motion-heavy client sites. Nothing here is publ
 
 ## Safety rules (Phase 1)
 
+- The agent runs under a per-run `.studio-build/locks.json` with hook paths resolved for this machine (`studio/build-locks.json` is the readable reference). `cleanEnv()` is an allowlist. The hooks also protect `package.json`, `next.config.*` and `eslint.config.mjs`.
 - Auto-builds run through `scripts/build-runner.mjs`, detached from the studio. It commits a "pre-build" and "post-build" snapshot, runs `claude -p` in the site folder under `studio/build-locks.json`, and stops the build past the limits in `studio/build-config.json`. No locks file, no build.
 - The hooks in `studio/hooks/` deny writes outside the site folder, writes to `.studio-build` and `site.config.json`, and any command other than `npm run build` or `npm run lint`.
 - Status is `sites/<name>/.studio-build/status.json`. Every run ends with `result.json`.
@@ -41,6 +42,7 @@ A private workspace for building motion-heavy client sites. Nothing here is publ
 - `sites/<name>/review.json` holds the status (`draft`, `in-review`, `fixes-requested`, `approved`, `published`), the notes pinned on QA screenshots, every status change with its time, and the fix jobs. The unattended agent cannot write `review.json` or `placeholders.json`.
 - Approve needs a passing QA report, no open placeholder and no open note. Publish also needs the status `approved`.
 - Request Fixes writes `.studio-build/fix-brief.md` (failing QA items, open placeholders, open notes) and starts a fix pass: `build-runner.mjs <name> --fix <jobId>`. Same locks and hooks as a build, with the smaller `fix` limits in `studio/build-config.json`. It commits "pre-fix" and "post-fix" snapshots, runs the QA gate again, appends to `.studio-build/history.json`, and writes `.studio-build/scope-report.json`.
+- The scope report lists `serverFiles` (action.ts, middleware, route handlers, `"use server"` files, next.config, package.json) and the review page shows them for the owner to read before approving.
 - The scope report is advice. It warns when a fix changed something outside the flagged blocks. It does not block anything.
 - One job (build or fix) runs at a time across all sites, in order. The queue is `studio/queue.json` (see Phase 3).
 - A site without `site.config.json` (made before the publish gate) is read-only on the review page.
@@ -165,6 +167,6 @@ Every clip needs a poster image (first frame as JPG) and no sound track.
 - Not tested: a real send. No key has been set, and the `reply_to` field name is from memory of the Resend API. Test one real message on the first client site that uses the form.
 - The template's `next.config.ts` sends security headers on every page: a content policy that allows only the site's own files, nosniff, a framing ban, a referrer policy, a permissions policy and HSTS, and it drops `x-powered-by`. A site that loads a video player, a map, analytics or pictures from another address must add that one address to the matching line of the policy. The policy blocks Vercel's preview toolbar on preview deploys; the studio's own comment widget is not affected.
 - `npm run security -- <name>` builds the site, serves it on 127.0.0.1 and checks eighteen things: keys in the source, env files, admin pages, login, per-user data, forms, raw HTML, rate limits, endpoints, CORS, headers, source maps and secrets in the browser files, `npm audit`, unused packages, files that can be downloaded, database, passwords and the git history. Lines read pass, FAIL, note or n/a. It exits 1 on any FAIL and keeps the result in `.studio-build/security.json`. `--no-build` uses the build that is there; `--no-audit` skips the one step that needs the network. A secret it finds is never printed, only the file and line.
-- Run it after QA and before `npm run preview`, `npm run publish` or `npm run handover`. Those commands do not refuse on a failed security check yet.
+- Run it after QA and before `npm run preview`, `npm run publish` or `npm run handover`. `npm run preview`, `publish` and `handover` now refuse when `.studio-build/security.json` is missing, has a FAIL, or is older than the QA report.
 - What it cannot judge: whether a login, a database rule or a per-user check is correct. For a site with accounts or a database it prints a note and a person must review it. It does not replace a real security review of an app.
 - Sites made before 2026-11-27 have no headers and no `.env*` line in `.gitignore`, so the check fails on them until `next.config.ts` and the ignore line are copied from the template. `npm run migrate` does not do this.

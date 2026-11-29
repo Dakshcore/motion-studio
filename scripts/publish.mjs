@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { buildDir, lockPrint, readJson, siteDir, validName, writeJson } from "./lib.mjs";
+import { buildDir, lockPrint, readJson, siteDir, validName, writeJson , securityProblems } from "./lib.mjs";
 import { syncPlaceholders } from "./placeholders.mjs";
 import { readReview, setStatus } from "./review-lib.mjs";
 
@@ -55,6 +55,7 @@ if (!report) {
 } else if (report.pass !== true) {
   reasons.push(`The latest QA report failed. Fix the site, then run: npm run qa -- ${name}`);
 } else {
+  reasons.push(...securityProblems(name, report.checked));
   const checked = Date.parse(report.checked);
   let newest = 0;
   let newestFile = "";

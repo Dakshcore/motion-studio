@@ -28,7 +28,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { buildDir, cleanEnv, head, lockPrint, readJson, root, siteDir, validName, writeJson } from "./lib.mjs";
+import { buildDir, cleanEnv, head, lockPrint, readJson, root, siteDir, validName, writeJson , securityProblems } from "./lib.mjs";
 import { scan } from "./placeholders.mjs";
 import { PASSES, placeholders, qaReport, readOnly, readReview } from "./review-lib.mjs";
 
@@ -81,6 +81,7 @@ if (!report) {
 } else if (report.pass !== true) {
   reasons.push(`The latest QA report failed. Fix the site, then run: npm run qa -- ${name}`);
 } else {
+  reasons.push(...securityProblems(name, report.checked));
   // The source must not be newer than the report. Same files and rule as publish.mjs.
   const checked = Date.parse(report.checked);
   let newest = 0;
