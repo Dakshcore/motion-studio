@@ -31,6 +31,7 @@ import { spawnSync } from "node:child_process";
 import { buildDir, cleanEnv, head, lockPrint, readJson, root, siteDir, validName, writeJson } from "./lib.mjs";
 import { scan } from "./placeholders.mjs";
 import { PASSES, placeholders, qaReport, readOnly, readReview } from "./review-lib.mjs";
+import { platformProblem } from "./platform-lib.mjs";
 
 const args = process.argv.slice(2);
 const name = args.find((a) => !a.startsWith("--"));
@@ -108,6 +109,13 @@ if (!fs.existsSync(path.join(dir, "placeholders.json"))) reasons.push("placehold
 const open = readOnly(name) ? [] : placeholders(name).filter((e) => e.status !== "resolved");
 for (const e of open) openList.push(`${e.id}: ${e.need}`);
 if (open.length) reasons.push(`${open.length} placeholder${open.length === 1 ? " is" : "s are"} still open:`);
+
+// A site that reads a content platform and is not connected shows sample content.
+const siteConfig = readJson(path.join(dir, "site.config.json"));
+const wpAddress = siteConfig?.platform === "wordpress" && typeof siteConfig.wordpress?.url === "string" ? siteConfig.wordpress.url : "";
+const shopAddress = siteConfig?.platform === "shopify" && typeof siteConfig.shopify?.url === "string" ? siteConfig.shopify.url : "";
+const platformReason = await platformProblem(siteConfig, name, { ask: false });
+if (platformReason) reasons.push(platformReason);
 
 // 4. Approval.
 const review = readReview(name);
@@ -255,6 +263,26 @@ md.push("## Change the text", "");
 md.push("Each page is one file. The text is in these files:", "");
 if (pageRoutes.length) for (const r of pageRoutes) md.push(`- \`${r.route}\`: \`${r.file}\``);
 else md.push("- No `app/**/page.tsx` file was found.");
+if (siteConfig?.platform === "wordpress") {
+  md.push("", "## WordPress", "");
+  md.push(`The blog (\`/blog\`) is not in these files. The site reads posts from WordPress${wpAddress ? ` at ${wpAddress}` : " (no address is set yet, so it shows sample posts)"}. Write and edit posts in the WordPress admin. A change shows on the site within about five minutes.`, "");
+  md.push("- The address is `wordpress.url` in `site.config.json`. It must be the public address of a self-hosted WordPress whose Permalinks setting is not \"Plain\". Rebuild and deploy after changing it.");
+  md.push("- Pictures load only from that address and from the hosts in `wordpress.imageHosts` (same file). Add a host there if posts use pictures from a CDN.");
+  md.push("- Only published posts and pages are read. Drafts, private posts and password-protected posts are not shown.");
+  md.push("- Embeds, video, forms and scripts inside a post are left out. Text, headings, lists, links, quotes, tables and pictures are shown.");
+  md.push("- `lib/wordpress.ts` reads WordPress. `components/WpContent.tsx` and `lib/safe-html.ts` turn a post into safe page elements. Do not replace them with raw HTML.");
+}
+if (siteConfig?.platform === "shopify") {
+  md.push("", "## Shopify", "");
+  md.push(`The shop (\`/shop\`) is not in these files. The site reads products from the Shopify store${shopAddress ? ` at ${shopAddress}` : " (no address is set yet, so it shows sample products)"}. Add and edit products, prices and pictures in the Shopify admin. A change shows on the site within about five minutes.`, "");
+  md.push("- The address is `shopify.url` in `site.config.json`. Rebuild and deploy after changing it.");
+  md.push("- No key or token is used. The site asks Shopify's public Storefront API, which answers questions about products without one.");
+  md.push("- The site takes no payment. A buy link opens Shopify's own cart and checkout with the item in it. If the store has a storefront password, the link stops at the password page, so remove the password before going live.");
+  md.push("- Pictures load only from the store's address and the hosts in `shopify.imageHosts` (same file).");
+  md.push("- The shop page shows the first 48 products in Shopify's order. There are no collection pages, search or customer accounts.");
+  md.push("- `API_VERSION` in `lib/shopify.ts` names the Shopify API version. Shopify keeps a version for about a year. Change it to a current one when Shopify retires it.");
+  md.push("- `lib/shopify.ts` reads Shopify. `components/SafeHtml.tsx` and `lib/safe-html.ts` turn a product description into safe page elements. Do not replace them with raw HTML.");
+}
 md.push("", "## Change colours and fonts", "");
 md.push(`- \`app/globals.css\`${has("app/globals.css") ? "" : " (not found)"}: the colour and type settings. Change the values at the top.`);
 md.push(`- \`app/layout.tsx\`${has("app/layout.tsx") ? "" : " (not found)"}: the fonts that are loaded, and the page title and description.`, "");

@@ -24,7 +24,8 @@
     "preview": "node scripts/preview.mjs link",
     "comments-import": "node scripts/preview.mjs import",
     "costs": "node scripts/costs.mjs",
-    "handover": "node scripts/handover.mjs"
+    "handover": "node scripts/handover.mjs",
+    "platform": "node scripts/platform.mjs"
   },
   "devDependencies": {
     "playwright": "^1.65.1"

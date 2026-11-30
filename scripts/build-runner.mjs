@@ -59,6 +59,33 @@ Read ../../AGENTS.md first and follow it from step 2 to step 4.
 
 End with a short plain summary: what you built, which choices you made for "not set" answers, and what the owner should check.`;
 
+// Added to every prompt of a site that reads a content platform (site.config.json "platform").
+const platformRules = (site) => {
+  const platform = readJson(path.join(siteDir(site), "site.config.json"))?.platform;
+  if (platform === "shopify") {
+    return `
+
+This site reads its products from the client's Shopify store (headless). Rules for that:
+- app/shop and app/shop/[handle] are ready-made, with lib/shopify.ts, lib/safe-html.ts, components/SafeHtml.tsx and components/ShopProductList.tsx. Restyle them to the site and link the shop from the navigation. Keep their data calls, their revalidate lines and their file paths. app/shop/[handle] is the only [dynamic] folder allowed.
+- To show products anywhere else (a few products on the home page), call getProducts from "@/lib/shopify" in a server component. Show a price with formatPrice.
+- A buy link is a plain <a href={variant.buyUrl}>. It opens Shopify's own checkout. Never build a cart, a checkout, a payment form or a customer login, and never change how buyUrl is made.
+- A product description is rendered only through <SafeHtml html={...} />. Never use dangerouslySetInnerHTML or innerHTML, and do not widen the allowed tags in lib/safe-html.ts.
+- Never write product names, descriptions, prices or stock into the source: they come from Shopify. Do not edit lib/shopify-sample.json. The sample products shown before the site is connected are stand-ins, not client content.
+- Never write the store's address, a key or a token anywhere. The owner sets the address in site.config.json with "npm run platform", and no key is used. Do not add picture hosts to next.config.ts: that is read from site.config.json too.
+- No fetch to Shopify from the browser.`;
+  }
+  if (platform !== "wordpress") return "";
+  return `
+
+This site reads its posts and pages from the client's WordPress (headless). Rules for that:
+- app/blog, app/blog/page/[n] and app/blog/[slug] are ready-made, with lib/wordpress.ts, lib/safe-html.ts, components/WpContent.tsx and components/WpPostList.tsx. Restyle them to the site and link the blog from the navigation. Keep their data calls, their revalidate lines and their file paths. These two are the only [dynamic] folders allowed.
+- To show posts anywhere else (newest posts on the home page), call getPosts from "@/lib/wordpress" in a server component. To show a WordPress page, call getPage(slug).
+- HTML from WordPress is rendered only through <WpContent html={...} />. Never use dangerouslySetInnerHTML or innerHTML, and do not widen the allowed tags in lib/safe-html.ts.
+- Never write post titles, post text, authors or dates into the source: they come from WordPress. Do not edit lib/wordpress-sample.json. The sample posts shown before the site is connected are stand-ins, not client content.
+- Never write the WordPress address anywhere. The owner sets it in site.config.json with "npm run platform". Do not add picture hosts to next.config.ts: that is read from site.config.json too.
+- No logins, no comments form, no search box that posts to WordPress, and no fetch to WordPress from the browser.`;
+};
+
 const fixPrompt = (site, brief) => `This is a fix pass on a client site that is already built. You are in the site's folder, sites/${site}, inside the motion-studio workspace. Read ../../AGENTS.md ("Rules for blocks") and brief.md first.
 
 Rules for this pass:
@@ -254,7 +281,7 @@ function runClaude() {
 
     child.on("error", () => {});
     child.stdin.on("error", () => {});
-    child.stdin.end(fixJob ? (isLook ? lookPrompt : fixPrompt)(name, fs.readFileSync(fixBriefFile, "utf8")) : prompt(name));
+    child.stdin.end((fixJob ? (isLook ? lookPrompt : fixPrompt)(name, fs.readFileSync(fixBriefFile, "utf8")) : prompt(name)) + platformRules(name));
 
     // Tokens, model answers and the cost estimate, from the events of the log.
     const counter = tokenCounter(config.model);

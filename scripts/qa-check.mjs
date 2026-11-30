@@ -285,7 +285,19 @@ async function writeLook(browser, results, out, look) {
 /* Runs in the page. Resolves when the fonts are in and no picture or video is still loading. */
 async function assetsReady() {
   await document.fonts.ready;
-  const pending = [...document.images].filter((img) => !img.complete).map((img) => new Promise((r) => ((img.onload = r), (img.onerror = r))));
+  // A loading="lazy" picture far down the page does not start loading until it is scrolled
+  // near, so waiting for it here would never end. Make it load now: the gate needs every
+  // picture in the screenshot anyway.
+  const pending = [...document.images]
+    .filter((img) => !img.complete)
+    .map(
+      (img) =>
+        new Promise((r) => {
+          img.onload = r;
+          img.onerror = r;
+          if (img.loading === "lazy") img.loading = "eager";
+        }),
+    );
   await Promise.all(pending);
   return true;
 }

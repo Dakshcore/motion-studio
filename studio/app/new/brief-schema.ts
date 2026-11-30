@@ -46,6 +46,8 @@ export const briefSchema = z.object({
   domain: optional,
   owner: optional,
   launch: optional,
+  // A folder name in platforms/. new-site.mjs checks it is one this studio has.
+  platform: z.string().regex(/^[a-z0-9-]{0,30}$/, "That platform is not valid.").default(""),
   autobuild: z.literal("on").optional(),
 });
 

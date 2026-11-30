@@ -1,0 +1,15 @@
+{
+  "label": "Shopify (headless)",
+  "summary": "The site stays a Next.js app. Products are read from the client's Shopify store, and the buy link goes to Shopify's own checkout.",
+  "config": {
+    "shopify": {
+      "url": "",
+      "imageHosts": ["cdn.shopify.com"]
+    }
+  },
+  "placeholder": {
+    "id": "platform-shopify-store",
+    "block": "platform",
+    "need": "address of the client's Shopify store (set with: npm run platform -- <name> --url <store>.myshopify.com)"
+  }
+}

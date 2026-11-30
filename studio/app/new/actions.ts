@@ -57,7 +57,8 @@ export async function createSite(_prev: IntakeState, formData: FormData): Promis
   if (fs.existsSync(site)) return fail(`sites/${name} already exists. Pick another folder name.`);
 
   // No shell, fixed script, and a name that passed the pattern above.
-  const run = spawnSync(process.execPath, [path.join(root, "scripts", "new-site.mjs"), name, "--no-install"], {
+  const platform = parsed.data.platform;
+  const run = spawnSync(process.execPath, [path.join(root, "scripts", "new-site.mjs"), name, "--no-install", ...(platform ? [`--platform=${platform}`] : [])], {
     cwd: root,
     encoding: "utf8",
   });
@@ -100,7 +101,24 @@ Sentence: ${get("sentence")}
 - Section notes: ${or("sectionNotes", "none")}
 - Copy: ${or("copy", "first draft written with the site, client to edit")}
 - Photos and video: ${or("media", "none supplied")}
-
+${
+  platform === "wordpress"
+    ? `
+## Platform
+- Platform: WordPress (headless). The client writes posts and pages in their WordPress admin. This site reads them.
+- The blog routes, lib/wordpress.ts and components/WpContent.tsx are already in the folder. Restyle them, keep their data calls.
+- The WordPress address is set by the owner with "npm run platform". Until then the site shows sample posts.
+`
+    : platform === "shopify"
+      ? `
+## Platform
+- Platform: Shopify (headless). The client manages products, prices and stock in their Shopify admin. This site reads them.
+- The shop routes, lib/shopify.ts and components/SafeHtml.tsx are already in the folder. Restyle them, keep their data calls.
+- Buying happens on Shopify: a buy link opens Shopify's own checkout. The site has no cart and takes no payment.
+- The store's address is set by the owner with "npm run platform". Until then the site shows sample products.
+`
+      : ""
+}
 ## Handoff
 - Domain: ${or("domain")}
 - Who owns the Vercel project after launch: ${or("owner")}
@@ -111,7 +129,14 @@ Sentence: ${get("sentence")}
 - Nothing is built yet. Build from this brief, then list what is still a placeholder here.
 `;
   fs.writeFileSync(path.join(site, "brief.md"), brief);
-  const placeholders = missing.map((f) => ({ id: `brief-${f.key}`, block: "brief", need: f.need, status: "open" }));
+  const fromBrief = missing.map((f) => ({ id: `brief-${f.key}`, block: "brief", need: f.need, status: "open" }));
+  // new-site.mjs may have listed the platform's own entry already. Keep it.
+  let kept: unknown[] = [];
+  try {
+    const current: unknown = JSON.parse(fs.readFileSync(path.join(site, "placeholders.json"), "utf8"));
+    if (Array.isArray(current)) kept = current;
+  } catch {}
+  const placeholders = [...fromBrief, ...kept];
   fs.writeFileSync(path.join(site, "placeholders.json"), JSON.stringify(placeholders, null, 2) + "\n");
 
   let port: string | undefined;

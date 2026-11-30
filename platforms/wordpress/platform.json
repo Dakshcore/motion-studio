@@ -1,0 +1,15 @@
+{
+  "label": "WordPress (headless)",
+  "summary": "The site stays a Next.js app. Posts and pages are read from the client's WordPress over its REST API.",
+  "config": {
+    "wordpress": {
+      "url": "",
+      "imageHosts": []
+    }
+  },
+  "placeholder": {
+    "id": "platform-wordpress-url",
+    "block": "platform",
+    "need": "address of the client's WordPress site (set with: npm run platform -- <name> --url <address>)"
+  }
+}

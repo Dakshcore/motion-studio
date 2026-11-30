@@ -17,6 +17,7 @@ import { spawnSync } from "node:child_process";
 import { buildDir, lockPrint, readJson, siteDir, validName, writeJson } from "./lib.mjs";
 import { syncPlaceholders } from "./placeholders.mjs";
 import { readReview, setStatus } from "./review-lib.mjs";
+import { platformProblem } from "./platform-lib.mjs";
 
 const args = process.argv.slice(2);
 const name = args.find((a) => !a.startsWith("--"));
@@ -45,6 +46,12 @@ if (!config || typeof config.indexable !== "boolean") {
 }
 
 if (config?.comments === true) reasons.push(`The comment widget is on. Turn it off, then run QA again: npm run preview -- ${name} --off`);
+
+// A site that reads a content platform (WordPress, Shopify) must be connected, and the
+// platform must answer now. A site that is not connected shows sample content, and that
+// must never go public.
+const platformReason = await platformProblem(config, name);
+if (platformReason) reasons.push(platformReason);
 
 // 2. QA.
 const report = readJson(path.join(buildDir(name), "qa", "report.json"));

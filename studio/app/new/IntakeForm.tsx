@@ -362,6 +362,21 @@ export function IntakeForm() {
       </Group>
 
       <Group title="Content">
+        <div>
+          <label htmlFor="platform" className="label mb-2 block">
+            Where the client edits content
+          </label>
+          <select id="platform" name="platform" defaultValue={v?.platform ?? ""} className={`${input} [&>option]:text-black`}>
+            <option value="">In the site itself (no admin)</option>
+            <option value="wordpress">WordPress (headless): posts and pages</option>
+            <option value="shopify">Shopify (headless): products, checkout on Shopify</option>
+          </select>
+          <p className="mt-1.5 text-[14px] leading-[1.4] text-muted">
+            With WordPress or Shopify the site is still built here with the same blocks. WordPress adds a blog that reads
+            the client&apos;s posts. Shopify adds a shop that reads the client&apos;s products, with buy links to
+            Shopify&apos;s checkout. Either shows sample content until you connect it with npm run platform.
+          </p>
+        </div>
         <Field label="Pages" name="pages" values={v} placeholder="One page" />
         <div>
           <p className="label mb-3">Sections</p>
