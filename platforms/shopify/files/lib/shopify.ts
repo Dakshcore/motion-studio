@@ -1,3 +1,4 @@
+import { cache } from "react";
 import site from "../site.config.json";
 import sample from "./shopify-sample.json";
 import { plainText } from "./safe-html";
@@ -34,7 +35,7 @@ export type ShopVariant = {
   title: string;
   available: boolean;
   price: ShopMoney;
-  /** Opens Shopify's checkout with one of this item. "" when sold out or not connected. */
+  /** Opens Shopify's checkout with one of this item. "" when sold out, not connected, or the id has no number. */
   buyUrl: string;
 };
 export type ShopProduct = {
@@ -84,7 +85,7 @@ function toVariant(raw: RawVariant): ShopVariant {
   const id = String(raw.id ?? "");
   const available = raw.availableForSale === true;
   // Shopify's cart address wants the number at the end of "gid://shopify/ProductVariant/123".
-  const number = /\/ProductVariant\/(\d+)$/.exec(id)?.[1];
+  const number = /\/ProductVariant\/(\d+)(?:\?.*)?$/.exec(id)?.[1];
   return {
     id,
     title: String(raw.title ?? ""),
@@ -166,15 +167,18 @@ export async function getProducts(limit = 48): Promise<{ products: ShopProduct[]
   return { products: (data.products?.nodes ?? []).map(toProduct), more: data.products?.pageInfo?.hasNextPage === true };
 }
 
-/** One product by its handle (the last part of its address in Shopify), with its variants, or null. */
-export async function getProduct(handle: string): Promise<ShopProduct | null> {
+/**
+ * One product by its handle (the last part of its address in Shopify), with its variants, or null.
+ * A page asks twice (for its title and for its body): "cache" makes that one request.
+ */
+export const getProduct = cache(async (handle: string): Promise<ShopProduct | null> => {
   if (!connected) {
     const raw = (sample as RawProduct[]).find((p) => p.handle === handle);
     return raw ? toProduct(raw) : null;
   }
   const data = await api<{ product?: RawProduct | null }>(`query Product($handle: String!) { product(handle: $handle) { ${PRODUCT_FIELDS} } }`, { handle });
   return data.product ? toProduct(data.product) : null;
-}
+});
 
 /**
  * The handles of the first products, for building their pages ahead of time. The others are

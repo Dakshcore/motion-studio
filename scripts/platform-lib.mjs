@@ -245,6 +245,8 @@ export async function platformProblem(config, name, { ask = true } = {}) {
   if (!p) return `This script does not know the platform "${config.platform}".`;
   const address = typeof config[p.key]?.url === "string" ? config[p.key].url : "";
   if (!address) return `The site is not connected to ${p.name}, so it shows sample ${p.things}. Run: npm run platform -- ${name} --url <address>`;
+  // An http address is only ever one on this computer (see cleanAddress). The live site could not reach it.
+  if (!address.startsWith("https://")) return `The ${p.name} address ${address} is on this computer, so the live site could not reach it. Save the real one: npm run platform -- ${name} --url ${p.example}`;
   if (!ask) return "";
   const answer = await p.check(address);
   return answer.ok ? "" : `${p.name} did not answer as expected. ${answer.error}`;

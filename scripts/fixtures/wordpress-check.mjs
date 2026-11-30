@@ -67,6 +67,15 @@ const flat = (nodes) => JSON.stringify(nodes);
   check("deep nesting does not throw", (() => { try { parseHtml("<div>".repeat(5000) + "x"); return true; } catch { return false; } })());
   check("entities decoded", decodeEntities("Fish &amp; chips &#8217; &#x41; &lt;b&gt;") === "Fish & chips ’ A <b>");
   check("plain text strips tags", plainText("<p>One <em>two</em></p>\n<script>bad()</script>").replace(/\s+/g, " ").trim() === "One two", plainText("<p>One <em>two</em></p>\n<script>bad()</script>"));
+  const away = flat(parseHtml('<a href="//evil.example/x">a</a><a href="/\\evil.example/x">b</a><a href="/ /evil.example/x">c</a><a href="/local page">d</a><a href="https://example.com/a b.pdf">e</a>'));
+  check("links that start // or /\\ lose their address", !away.includes("evil.example"), away);
+  check("a space inside an address is kept as %20", away.includes("/local%20page") && away.includes("https://example.com/a%20b.pdf"), away);
+  const cut = flat(parseHtml("<p>kept</p><!-- never closed <p>lost</p>")) + flat(parseHtml("<p>kept</p><a href='never closed <p>lost</p>"));
+  check("a tag or comment that never ends drops the rest", cut.includes("kept") && !cut.includes("lost"), cut);
+  check("plain text keeps a lone <", plainText("1 < 2") === "1 < 2" && plainText("a <!-- x --> b <style>p{}</style> c") === "a b c", plainText("1 < 2"));
+  const timed = (fn) => { const t = Date.now(); fn(); return Date.now() - t; };
+  const slow = [timed(() => parseHtml("<a ".repeat(40000))), timed(() => parseHtml('<a "'.repeat(40000))), timed(() => parseHtml("<!--".repeat(40000))), timed(() => plainText("<".repeat(40000))), timed(() => plainText("<!--".repeat(40000))), timed(() => plainText("<script ".repeat(40000)))];
+  check("broken HTML is read in one pass (each under 300 ms)", slow.every((ms) => ms < 300), slow.join(" "));
   check("entity-encoded script stays text", !flat(parseHtml("<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>")).includes('"tag":"script"'));
 }
 
@@ -98,6 +107,7 @@ const post = (id, slug, title, html, extra = {}) => ({
   _embedded: { author: [{ id: 1, name: "Fixture Author" }], ...extra },
 });
 const posts = () => [
+  { ...post(4, "locked-post", "Locked post", ""), content: { rendered: "", protected: true }, excerpt: { rendered: "", protected: true } },
   post(3, "third-post", "Third &amp; newest", `<h2>Heading in post</h2><p>Body of the third post.</p><script>window.pwned=1</script><p><a href="javascript:alert(1)">bad link</a> <a href="https://example.org/ok">good link</a></p><figure><img src="${wpOrigin}/wp-content/uploads/own.jpg" alt="Own picture" width="800" height="600"></figure><img src="https://cdn.fixture.test/other.jpg" alt="Other"><iframe src="https://example.org/embed"></iframe>`, {
     "wp:featuredmedia": [{ source_url: `${wpOrigin}/wp-content/uploads/featured.jpg`, alt_text: "Featured", media_details: { width: 1200, height: 800 } }],
   }),
@@ -138,7 +148,7 @@ wpOrigin = `http://127.0.0.1:${wpPort}`;
 
 {
   const ok = await lib.checkWordpress(wpOrigin);
-  check("check: answers", ok.ok && ok.total === 3 && ok.title.startsWith("Third"), JSON.stringify(ok));
+  check("check: answers", ok.ok && ok.total === 4 && ok.title.startsWith("Locked"), JSON.stringify(ok));
   check("check: other picture host found", JSON.stringify(ok.otherHosts) === JSON.stringify(["cdn.fixture.test"]), JSON.stringify(ok.otherHosts));
   check("check: 404 explained", (await lib.checkWordpress(`${wpOrigin}/nothing`)).error.includes("Permalinks"));
   check("check: 403 explained", (await lib.checkWordpress(`${wpOrigin}/locked`)).error.includes("refused"));
@@ -203,10 +213,11 @@ try {
   r = await run("platform.mjs", NAME, "--image-host", "cdn.fixture.test");
   check("host saved", r.status === 0 && JSON.stringify(readJson(configFile).wordpress.imageHosts) === '["cdn.fixture.test"]', r.text);
   r = await run("platform.mjs", NAME, "--check");
-  check("check passes, host no longer missing", r.status === 0 && r.text.includes("3 published posts") && !r.text.includes("--image-host"), r.text);
+  check("check passes, host no longer missing", r.status === 0 && r.text.includes("4 published posts") && !r.text.includes("--image-host"), r.text);
 
   r = await run("publish.mjs", NAME, "--confirm", "--dry-run");
-  check("publish: WordPress reason gone, QA reason left", r.status === 1 && !r.text.includes("WordPress") && r.text.includes("QA"), r.text);
+  check("publish refuses an address on this computer", r.status === 1 && r.text.includes("on this computer") && r.text.includes("QA"), r.text);
+  check("an https address that answers is no problem", (await lib.platformProblem({ platform: "wordpress", wordpress: { url: "https://client.example" } }, NAME, { ask: false })) === "");
 
   // ---------------------------------------------------------------- 5. build and read
   if (!noBuild) {
@@ -244,6 +255,8 @@ try {
       };
       const list = await page("/blog");
       check("/blog: 200 with the three titles", list.status === 200 && ["Third &amp; newest", "Second post", "First post"].every((t) => list.html.includes(t)), list.status);
+      check("/blog: the post with a password is left out", !list.html.includes("Locked post"));
+      check("the post with a password answers 404", (await page("/blog/locked-post")).status === 404);
       check("/blog: no sample note", !list.html.includes("not connected to WordPress"));
       check("/blog: one h1", (list.html.match(/<h1[\s>]/g) ?? []).length === 1);
       const csp = list.headers.get("content-security-policy") ?? "";

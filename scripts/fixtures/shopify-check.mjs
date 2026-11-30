@@ -80,7 +80,7 @@ const products = () => [
     featuredImage: { url: "https://cdn.fixture.test/second.jpg", altText: "Second picture", width: 600, height: 600 },
     images: { nodes: [] },
     priceRange: { minVariantPrice: money("40.0"), maxVariantPrice: money("40.0") },
-    variants: { nodes: [{ id: "gid://shopify/ProductVariant/201", title: "Default Title", availableForSale: true, price: money("40.0") }] },
+    variants: { nodes: [{ id: "gid://shopify/ProductVariant/201?shop=1", title: "Default Title", availableForSale: true, price: money("40.0") }] },
   },
   {
     id: "gid://shopify/Product/3",
@@ -199,7 +199,8 @@ try {
   check("check passes, host no longer missing", r.status === 0 && r.text.includes("3 products") && !r.text.includes("--image-host"), r.text);
 
   r = await run("publish.mjs", NAME, "--confirm", "--dry-run");
-  check("publish: Shopify reason gone, QA reason left", r.status === 1 && !r.text.includes("Shopify") && r.text.includes("QA"), r.text);
+  check("publish refuses an address on this computer", r.status === 1 && r.text.includes("on this computer") && r.text.includes("QA"), r.text);
+  check("an https address is no problem", (await lib.platformProblem({ platform: "shopify", shopify: { url: "https://client.myshopify.com" } }, NAME, { ask: false })) === "");
 
   // ---------------------------------------------------------------- 4. build and read
   if (!noBuild) {

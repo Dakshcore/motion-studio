@@ -65,7 +65,7 @@ export default async function Product({ params }: { params: Promise<{ handle: st
                   Buy now
                 </a>
               ) : (
-                <p className="label">Sold out</p>
+                <p className="label">{single.available ? "Not for sale here" : "Sold out"}</p>
               )
             ) : (
               <ul className="border-t border-line">
@@ -79,7 +79,7 @@ export default async function Product({ params }: { params: Promise<{ handle: st
                         Buy
                       </a>
                     ) : (
-                      <span className="label">Sold out</span>
+                      <span className="label">{variant.available ? "Not for sale here" : "Sold out"}</span>
                     )}
                   </li>
                 ))}

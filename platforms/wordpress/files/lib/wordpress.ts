@@ -1,3 +1,4 @@
+import { cache } from "react";
 import site from "../site.config.json";
 import sample from "./wordpress-sample.json";
 import { plainText } from "./safe-html";
@@ -46,9 +47,22 @@ type RawPost = {
   date_gmt?: string;
   title?: Rendered;
   excerpt?: Rendered;
-  content?: Rendered;
+  content?: Rendered & { protected?: boolean };
   _embedded?: { "wp:featuredmedia"?: RawMedia[]; author?: Array<{ name?: string }> };
 };
+
+// WordPress lists a post that has a password, with its title and no body. It is left out.
+const open = (raw: RawPost) => raw.content?.protected !== true;
+
+// WordPress writes a slug with other than Latin letters as %e4%bd%a0. The address of a page
+// holds it decoded, so both forms are read as the same slug.
+function decodeSlug(slug: string): string {
+  try {
+    return decodeURIComponent(slug);
+  } catch {
+    return slug;
+  }
+}
 
 function toPost(raw: RawPost): WpPost {
   const media = raw._embedded?.["wp:featuredmedia"]?.[0];
@@ -107,15 +121,19 @@ export async function getPosts({ page = 1, perPage = 12 }: { page?: number; perP
     return { posts: all.slice((at - 1) * size, at * size), totalPages: Math.max(1, Math.ceil(all.length / size)) };
   }
   const { rows, totalPages } = await api("posts", { per_page: size, page: at, _embed: 1 });
-  return { posts: rows.map(toPost), totalPages };
+  return { posts: rows.filter(open).map(toPost), totalPages };
 }
 
-/** One post by its slug, or null. */
-export async function getPost(slug: string): Promise<WpPost | null> {
-  if (!connected) return (sample as RawPost[]).map(toPost).find((p) => p.slug === slug) ?? null;
+/**
+ * One post by its slug, or null. A page asks twice (for its title and for its body):
+ * "cache" makes that one request.
+ */
+export const getPost = cache(async (given: string): Promise<WpPost | null> => {
+  const slug = decodeSlug(given);
+  if (!connected) return (sample as RawPost[]).map(toPost).find((p) => decodeSlug(p.slug) === slug) ?? null;
   const { rows } = await api("posts", { slug, per_page: 1, _embed: 1 });
-  return rows[0] ? toPost(rows[0]) : null;
-}
+  return rows[0] && open(rows[0]) ? toPost(rows[0]) : null;
+});
 
 /**
  * The slugs of the newest posts, for building their pages ahead of time. Older posts are
@@ -123,11 +141,11 @@ export async function getPost(slug: string): Promise<WpPost | null> {
  * during the build, and a host with a rate limit refuses a build that asks for hundreds.
  */
 export async function getPostSlugs(limit = 24): Promise<string[]> {
-  if (!connected) return (sample as RawPost[]).map((p) => String(p.slug ?? ""));
+  if (!connected) return (sample as RawPost[]).map((p) => decodeSlug(String(p.slug ?? "")));
   const slugs: string[] = [];
   for (let page = 1; slugs.length < limit; page++) {
-    const { rows, totalPages } = await api("posts", { per_page: Math.min(100, Math.max(1, limit)), page, _fields: "slug" });
-    for (const row of rows) if (row.slug) slugs.push(String(row.slug));
+    const { rows, totalPages } = await api("posts", { per_page: Math.min(100, Math.max(1, limit)), page, _fields: "slug,content.protected" });
+    for (const row of rows) if (row.slug && open(row)) slugs.push(decodeSlug(String(row.slug)));
     if (page >= totalPages || rows.length === 0) break;
   }
   return slugs.slice(0, limit);
@@ -137,5 +155,5 @@ export async function getPostSlugs(limit = 24): Promise<string[]> {
 export async function getPage(slug: string): Promise<WpPage | null> {
   if (!connected) return null;
   const { rows } = await api("pages", { slug, per_page: 1 });
-  return rows[0] ? toPage(rows[0]) : null;
+  return rows[0] && open(rows[0]) ? toPage(rows[0]) : null;
 }

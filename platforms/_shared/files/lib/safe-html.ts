@@ -43,17 +43,45 @@ export function decodeEntities(text: string): string {
 
 /** HTML as plain text: tags removed, entities decoded, white space joined. For titles and excerpts. */
 export function plainText(html: string): string {
-  const visible = html
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<[^>]*>/g, " ");
+  // One pass from left to right, so a long piece of broken HTML costs no more than a good one.
+  let visible = "";
+  let at = 0;
+  while (at < html.length) {
+    const lt = html.indexOf("<", at);
+    if (lt === -1) {
+      visible += html.slice(at);
+      break;
+    }
+    visible += html.slice(at, lt) + " ";
+    // A comment, script or style that never ends takes the rest with it, as in a browser.
+    at = html.length;
+    if (html.startsWith("<!--", lt)) {
+      const end = html.indexOf("-->", lt + 4);
+      if (end !== -1) at = end + 3;
+      continue;
+    }
+    const block = /^<(script|style)\b/i.exec(html.slice(lt, lt + 8));
+    if (block) {
+      const close = new RegExp(`</${block[1]}\\s*>`, "gi");
+      close.lastIndex = lt;
+      const found = close.exec(html);
+      if (found) at = found.index + found[0].length;
+      continue;
+    }
+    const gt = html.indexOf(">", lt + 1);
+    if (gt !== -1) at = gt + 1;
+    else visible += html.slice(lt); // a "<" with no ">" after it is text: "1 < 2"
+  }
   return decodeEntities(visible).replace(/\s+/g, " ").trim();
 }
 
 // Control characters and spaces are removed before the check, so "java\nscript:" cannot pass.
+// An address that starts "//" or "/\" points at another site, so it is not a local one.
 const squeeze = (value: string) => value.replace(/[\u0000- \u007f-\u009f]/g, "");
-const safeHref = (value: string) => /^(https?:\/\/|mailto:|tel:|\/|#)/i.test(squeeze(value));
-const safeSrc = (value: string) => /^(https?:\/\/|\/(?!\/))/i.test(squeeze(value));
+const safeHref = (value: string) => /^(https?:\/\/|mailto:|tel:|\/(?![\/\\])|#)/i.test(squeeze(value));
+const safeSrc = (value: string) => /^(https?:\/\/|\/(?![\/\\]))/i.test(squeeze(value));
+// What is written into the page: control characters gone, a space inside the address kept as %20.
+const tidy = (value: string) => value.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim().replace(/ /g, "%20");
 const whole = (value: string, max: number) => {
   const n = Number(value);
   return Number.isInteger(n) && n > 0 && n <= max ? n : null;
@@ -73,13 +101,13 @@ function allowedProps(tag: string, attrs: Record<string, string>): Record<string
   const props: Record<string, string | number> = {};
   if (tag === "a") {
     if (attrs.href && safeHref(attrs.href)) {
-      props.href = squeeze(attrs.href);
+      props.href = tidy(attrs.href);
       if (/^https?:\/\//i.test(String(props.href))) props.rel = "noopener noreferrer";
     }
   } else if (tag === "img") {
     // A picture with no usable address is left out.
     if (!attrs.src || !safeSrc(attrs.src)) return null;
-    props.src = squeeze(attrs.src);
+    props.src = tidy(attrs.src);
     props.alt = attrs.alt ?? "";
     const width = whole(attrs.width ?? "", 20000);
     const height = whole(attrs.height ?? "", 20000);
@@ -101,7 +129,10 @@ function allowedProps(tag: string, attrs: Record<string, string>): Record<string
   return props;
 }
 
-/** The allowed part of a piece of WordPress HTML, as a tree. */
+/**
+ * The allowed part of a piece of HTML, as a tree. It reads the text once from left to right.
+ * Like a browser, it drops what follows a tag or comment that never ends.
+ */
 export function parseHtml(html: string): HtmlNode[] {
   const rootChildren: HtmlNode[] = [];
   const stack: Array<{ tag: string; children: HtmlNode[] }> = [{ tag: "", children: rootChildren }];
@@ -120,13 +151,46 @@ export function parseHtml(html: string): HtmlNode[] {
     }
   };
 
-  const TAG = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][a-zA-Z0-9]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
-  for (const m of html.matchAll(TAG)) {
-    addText(html.slice(last, m.index));
-    last = m.index + m[0].length;
-    if (!m[2]) continue; // a comment
-    const closing = m[1] === "/";
-    const name = m[2].toLowerCase();
+  const NAME = /[a-zA-Z][a-zA-Z0-9]*/y;
+  let at = 0;
+  while (at < html.length) {
+    const lt = html.indexOf("<", at);
+    if (lt === -1) break;
+    if (html.startsWith("<!--", lt)) {
+      addText(html.slice(last, lt));
+      const end = html.indexOf("-->", lt + 4);
+      last = at = end === -1 ? html.length : end + 3;
+      continue;
+    }
+    const closing = html[lt + 1] === "/";
+    NAME.lastIndex = lt + (closing ? 2 : 1);
+    const named = NAME.exec(html);
+    if (!named) {
+      at = lt + 1; // a "<" that starts no tag is text
+      continue;
+    }
+    // The tag ends at the first ">" outside quotes.
+    const from = NAME.lastIndex;
+    let end = -1;
+    let quote = "";
+    for (let i = from; i < html.length; i++) {
+      const c = html[i];
+      if (quote) {
+        if (c === quote) quote = "";
+      } else if (c === '"' || c === "'") quote = c;
+      else if (c === ">") {
+        end = i;
+        break;
+      }
+    }
+    addText(html.slice(last, lt));
+    if (end === -1) {
+      last = html.length;
+      break;
+    }
+    const attributes = html.slice(from, end);
+    last = at = end + 1;
+    const name = named[0].toLowerCase();
 
     if (removing) {
       if (name === removing) {
@@ -136,7 +200,7 @@ export function parseHtml(html: string): HtmlNode[] {
       continue;
     }
     if (REMOVED.has(name)) {
-      if (!closing && !/\/\s*$/.test(m[3])) {
+      if (!closing && !/\/\s*$/.test(attributes)) {
         removing = name;
         removingDepth = 1;
       }
@@ -158,7 +222,7 @@ export function parseHtml(html: string): HtmlNode[] {
     }
 
     if (count >= MAX_NODES) continue;
-    const props = allowedProps(tag, readAttributes(m[3]));
+    const props = allowedProps(tag, readAttributes(attributes));
     if (!props) continue;
     const node = { tag, props, children: [] as HtmlNode[] };
     top().children.push(node);
