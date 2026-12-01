@@ -1,0 +1,158 @@
+[
+  {
+    "id": "platform-wordpress-url",
+    "block": "platform",
+    "need": "address of the client's WordPress site (set with: npm run platform -- <name> --url <address>)",
+    "status": "open"
+  },
+  {
+    "id": "copy-page-cafe-name",
+    "block": "page",
+    "need": "cafe name",
+    "status": "open"
+  },
+  {
+    "id": "copy-page-one-sentence-about-the-cafe-for-search-results",
+    "block": "page",
+    "need": "one sentence about the cafe for search results",
+    "status": "open"
+  },
+  {
+    "id": "copy-page-city-and-neighbourhood",
+    "block": "page",
+    "need": "city and neighbourhood",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-what-the-cafe-is-in-about-six-words",
+    "block": "LineReveal",
+    "need": "what the cafe is, in about six words",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-two-sentences-on-what-a-visitor-finds-here",
+    "block": "LineReveal",
+    "need": "two sentences on what a visitor finds here",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-first-thing-the-cafe-is-known-for",
+    "block": "LineReveal",
+    "need": "first thing the cafe is known for",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-second-thing-the-cafe-is-known-for",
+    "block": "LineReveal",
+    "need": "second thing the cafe is known for",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-third-thing-the-cafe-is-known-for",
+    "block": "LineReveal",
+    "need": "third thing the cafe is known for",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-street-address",
+    "block": "LineReveal",
+    "need": "street address",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-opening-hours-for-each-day",
+    "block": "LineReveal",
+    "need": "opening hours for each day",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-map-link",
+    "block": "LineReveal",
+    "need": "map link",
+    "status": "open"
+  },
+  {
+    "id": "copy-page-name-of-menu-section-one",
+    "block": "page",
+    "need": "name of menu section one",
+    "status": "open"
+  },
+  {
+    "id": "copy-page-items-and-prices-of-menu-section-one",
+    "block": "page",
+    "need": "items and prices of menu section one",
+    "status": "open"
+  },
+  {
+    "id": "copy-page-name-of-menu-section-two",
+    "block": "page",
+    "need": "name of menu section two",
+    "status": "open"
+  },
+  {
+    "id": "copy-page-items-and-prices-of-menu-section-two",
+    "block": "page",
+    "need": "items and prices of menu section two",
+    "status": "open"
+  },
+  {
+    "id": "copy-page-name-of-menu-section-three",
+    "block": "page",
+    "need": "name of menu section three",
+    "status": "open"
+  },
+  {
+    "id": "copy-page-items-and-prices-of-menu-section-three",
+    "block": "page",
+    "need": "items and prices of menu section three",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-one-line-about-the-menu-such-as-when-it-changes",
+    "block": "LineReveal",
+    "need": "one line about the menu, such as when it changes",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-allergy-and-dietary-note",
+    "block": "LineReveal",
+    "need": "allergy and dietary note",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-nearest-stop-parking-and-step-free-access",
+    "block": "LineReveal",
+    "need": "nearest stop, parking and step-free access",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-phone-number-and-email-address",
+    "block": "LineReveal",
+    "need": "phone number and email address",
+    "status": "open"
+  },
+  {
+    "id": "copy-linereveal-seating-laptops-dogs-bookings",
+    "block": "LineReveal",
+    "need": "seating, laptops, dogs, bookings",
+    "status": "open"
+  },
+  {
+    "id": "copy-shaderfill-the-one-thing-that-makes-the-cafe-different-as-a-",
+    "block": "ShaderFill",
+    "need": "the one thing that makes the cafe different, as a short line",
+    "status": "open"
+  },
+  {
+    "id": "copy-shaderfill-two-sentences-that-back-up-that-one-difference",
+    "block": "ShaderFill",
+    "need": "two sentences that back up that one difference",
+    "status": "open"
+  },
+  {
+    "id": "copy-page-street-address",
+    "block": "page",
+    "need": "street address",
+    "status": "open"
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "indexable": false,
+  "comments": false,
+  "platform": "wordpress",
+  "wordpress": {
+    "url": "",
+    "imageHosts": []
+  }
+}

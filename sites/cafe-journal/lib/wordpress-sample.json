@@ -1,0 +1,26 @@
+[
+  {
+    "id": 3,
+    "slug": "sample-post-three",
+    "date_gmt": "2026-01-03T09:00:00",
+    "title": { "rendered": "Sample post three" },
+    "excerpt": { "rendered": "<p>Stand-in text. It is shown until this site is connected to WordPress.</p>" },
+    "content": { "rendered": "<p>Stand-in text. It is shown until this site is connected to WordPress.</p><h2>A heading</h2><p>A second paragraph with <a href=\"/blog\">a link</a> and <strong>bold text</strong>, so the post styles can be checked.</p><ul><li>First item</li><li>Second item</li></ul><blockquote><p>A quote block.</p></blockquote>" }
+  },
+  {
+    "id": 2,
+    "slug": "sample-post-two",
+    "date_gmt": "2026-01-02T09:00:00",
+    "title": { "rendered": "Sample post two" },
+    "excerpt": { "rendered": "<p>Stand-in text. It is shown until this site is connected to WordPress.</p>" },
+    "content": { "rendered": "<p>Stand-in text. It is shown until this site is connected to WordPress.</p>" }
+  },
+  {
+    "id": 1,
+    "slug": "sample-post-one",
+    "date_gmt": "2026-01-01T09:00:00",
+    "title": { "rendered": "Sample post one" },
+    "excerpt": { "rendered": "<p>Stand-in text. It is shown until this site is connected to WordPress.</p>" },
+    "content": { "rendered": "<p>Stand-in text. It is shown until this site is connected to WordPress.</p>" }
+  }
+]
