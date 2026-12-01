@@ -1,0 +1,92 @@
+@import "tailwindcss";
+@import "../motion/motion.css";
+
+/* Tokens for this client. From the "Design direction" section of brief.md. */
+:root {
+  color-scheme: light;
+  --ground: #ebece6; /* till paper: the page */
+  --ink: #15170f; /* dark roast: text, and the one dark section */
+  --muted: #585b4e; /* labels and second-rank text */
+  --line: #c5c8bc; /* hairlines only */
+  --accent: #a83a14; /* copper: only on things you can act on */
+  --crema: #c98a4b; /* only inside the pour */
+  --crema-light: #f0d9b5;
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --font-sans: var(--font-body), Georgia, serif;
+  --font-display: var(--font-display-face), system-ui, sans-serif;
+  --font-mono: var(--font-mono-face), ui-monospace, monospace;
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+/* The ring takes the colour of the text it is on, so it shows on the page and on the dark section. */
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+@layer components {
+  .display {
+    font-family: var(--font-display);
+    font-variation-settings: "wdth" 88;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+  .label {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.4;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  /* The dark section: the same tokens, turned over. */
+  .dark-panel {
+    --muted: #a9ac9d;
+    --line: #33362b;
+    background: var(--ink);
+    color: var(--ground);
+  }
+  /* A link you act on. */
+  .act {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 5px;
+  }
+  .act:hover {
+    text-decoration-thickness: 2px;
+  }
+  .button {
+    display: inline-block;
+    background: var(--accent);
+    color: var(--ground);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 14px 24px;
+  }
+  .button:hover {
+    background: var(--ink);
+  }
+}

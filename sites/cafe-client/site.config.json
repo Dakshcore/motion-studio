@@ -1,0 +1,11 @@
+{
+  "indexable": false,
+  "comments": false,
+  "platform": "shopify",
+  "shopify": {
+    "url": "",
+    "imageHosts": [
+      "cdn.shopify.com"
+    ]
+  }
+}
