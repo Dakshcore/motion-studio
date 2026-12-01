@@ -30,6 +30,10 @@ import { Carousel } from "@/motion/Carousel";
 import { Cursor } from "@/motion/Cursor";
 import { ImageTrail } from "@/motion/ImageTrail";
 import { Sound } from "@/motion/Sound";
+import { MarkerText } from "@/motion/MarkerText";
+import { SplitFlap } from "@/motion/SplitFlap";
+import { LightboxGrid } from "@/motion/LightboxGrid";
+import { ScrollIndex } from "@/motion/ScrollIndex";
 import { ShaderHero } from "@/motion/ShaderHero";
 import { ShardScene } from "@/motion/ShardScene";
 import { GlassScene } from "@/motion/GlassScene";
@@ -590,10 +594,12 @@ function QuoteBlockDemo() {
 function MarqueeDemo() {
   const [speed, setSpeed] = useState(60);
   const [dir, setDir] = useState<"left" | "right">("left");
+  const [boost, setBoost] = useState(0);
   const words = ["Sample one", "Sample two", "Sample three", "Sample four", "Sample five", "Sample six"];
   return (
+    <>
     <Screen className="items-center justify-center !pb-0">
-      <Marquee speed={speed} direction={dir} gap="4rem" className="w-full py-6">
+      <Marquee speed={speed} direction={dir} scrollBoost={boost} gap="4rem" className="w-full py-6">
         {words.map((w) => (
           <span key={w} className="wide text-[2.5rem] leading-none whitespace-nowrap">
             {w}
@@ -611,8 +617,14 @@ function MarqueeDemo() {
             <option value="right">right</option>
           </select>
         </Field>
+        <Field label={`Scroll boost ${boost}`}>
+          <input type="range" min={0} max={3} step={0.5} value={boost} onChange={(e) => setBoost(+e.target.value)} />
+        </Field>
       </Controls>
     </Screen>
+    <Pad>Set a scroll boost, then scroll</Pad>
+    <Pad>End</Pad>
+    </>
   );
 }
 
@@ -776,6 +788,88 @@ function SoundDemo() {
   );
 }
 
+function MarkerTextDemo() {
+  const [kind, setKind] = useState<"underline" | "circle" | "highlight">("underline");
+  const [run, setRun] = useState(0);
+  return (
+    <Screen className="items-center !justify-center !pb-0">
+      <h2 key={`${kind}-${run}`} className="wide max-w-[16ch] text-center text-[clamp(2rem,6vw,5rem)] leading-[1.05]">
+        Sample line with{" "}
+        <MarkerText kind={kind} trigger="load" delay={0.3} color={kind === "highlight" ? "color-mix(in srgb, var(--accent) 45%, transparent)" : undefined}>
+          one word
+        </MarkerText>{" "}
+        marked
+      </h2>
+      <Controls>
+        <Field label="Kind">
+          <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="bg-transparent">
+            <option value="underline">underline</option>
+            <option value="circle">circle</option>
+            <option value="highlight">highlight</option>
+          </select>
+        </Field>
+        <button type="button" className="border border-line px-3 py-2" onClick={() => setRun((n) => n + 1)}>
+          Play again
+        </button>
+      </Controls>
+    </Screen>
+  );
+}
+
+function SplitFlapDemo() {
+  const [run, setRun] = useState(0);
+  const [tiles, setTiles] = useState(true);
+  const cell = tiles ? "border border-line px-[0.18em] mx-[0.04em]" : "";
+  return (
+    <Screen className="items-center !justify-center !pb-0">
+      <div key={`${run}-${tiles}`} className="grid gap-4 font-mono text-[clamp(1.25rem,4vw,3rem)] leading-none">
+        <SplitFlap as="p" text="SAMPLE BOARD" trigger="load" cellClassName={cell} />
+        <SplitFlap as="p" text="LINE TWO 0930" trigger="load" stagger={0.07} cellClassName={cell} />
+      </div>
+      <Controls>
+        <Field label="tiles">
+          <input type="checkbox" checked={tiles} onChange={(e) => setTiles(e.target.checked)} />
+        </Field>
+        <button type="button" className="border border-line px-3 py-2" onClick={() => setRun((n) => n + 1)}>
+          Play again
+        </button>
+      </Controls>
+    </Screen>
+  );
+}
+
+const GRID_ITEMS = [1, 2, 3, 4, 5, 6].map((n) => ({
+  src: `/video/placeholder-poster.jpg?n=${n}`,
+  alt: `Sample picture ${n}`,
+  width: 1280,
+  height: 720,
+  caption: n % 2 ? `Sample caption ${n}` : undefined,
+}));
+
+function LightboxGridDemo() {
+  return (
+    <Screen className="!justify-center !pb-0">
+      <p className="label mb-6">Click a picture. Arrow keys step, Escape closes.</p>
+      <LightboxGrid label="Sample pictures" items={GRID_ITEMS} thumbClassName="aspect-[4/3]" />
+    </Screen>
+  );
+}
+
+const INDEX_ITEMS = ["one", "two", "three", "four"].map((name) => ({ id: `index-${name}`, label: `Part ${name}` }));
+
+function ScrollIndexDemo() {
+  return (
+    <>
+      <ScrollIndex items={INDEX_ITEMS} />
+      {INDEX_ITEMS.map((it) => (
+        <section key={it.id} id={it.id} className="flex min-h-[90svh] flex-col justify-end border-b border-line px-5 pb-10 md:px-10">
+          <h2 className="wide text-[clamp(2rem,6vw,5rem)] leading-none">Sample {it.label.toLowerCase()}</h2>
+        </section>
+      ))}
+    </>
+  );
+}
+
 export const demos: Record<string, ComponentType> = {
   "video-hero": VideoHeroDemo,
   "video-scrub": VideoScrubDemo,
@@ -808,6 +902,10 @@ export const demos: Record<string, ComponentType> = {
   cursor: CursorDemo,
   "image-trail": ImageTrailDemo,
   sound: SoundDemo,
+  "marker-text": MarkerTextDemo,
+  "split-flap": SplitFlapDemo,
+  "lightbox-grid": LightboxGridDemo,
+  "scroll-index": ScrollIndexDemo,
 };
 
 export function Demo({ slug }: { slug: string }) {

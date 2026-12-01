@@ -383,6 +383,8 @@ for (const r of results) {
 }
 const count = (kind) => results.filter((r) => r.kind === kind).length;
 const ok = count("FAIL") === 0;
+// A site that has never been built by the studio or run through QA has no build folder yet.
+fs.mkdirSync(buildDir(name), { recursive: true });
 writeJson(path.join(buildDir(name), "security.json"), { site: name, checked: new Date().toISOString(), pass: ok, results });
 console.log(`\n${count("pass")} pass, ${count("FAIL")} fail, ${count("note")} note, ${count("n/a")} not applicable`);
 console.log(`Security check: ${ok ? "pass" : "FAIL"}`);

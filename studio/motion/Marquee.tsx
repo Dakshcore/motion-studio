@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { gsap, useMotion, useStill } from "./core";
+import { gsap, ScrollTrigger, useMotion, useStill } from "./core";
 
 type Props = {
   /** The items in the row: logos or words. Each child is one item. */
@@ -14,6 +14,8 @@ type Props = {
   gap?: string;
   /** Slow to a stop while the pointer is over the row. */
   pauseOnHover?: boolean;
+  /** How much faster the row runs while the page scrolls. 0 is off. 1 doubles the speed at 1000 pixels of scroll a second. */
+  scrollBoost?: number;
   /** Extra classes for the outer box, for example a text size. */
   className?: string;
 };
@@ -22,8 +24,9 @@ type Props = {
   A row that loops sideways for ever. The server markup is one copy that wraps, which is also
   what reduced motion shows. With motion on, the row is cloned to fill twice the width and
   slid with an endless x tween. It stops off screen and rebuilds when the width changes.
+  With scrollBoost the row runs faster while the page scrolls and eases back when it stops.
 */
-export function Marquee({ children, speed = 60, direction = "left", gap = "3rem", pauseOnHover = true, className = "" }: Props) {
+export function Marquee({ children, speed = 60, direction = "left", gap = "3rem", pauseOnHover = true, scrollBoost = 0, className = "" }: Props) {
   // True under reduced motion and while the QA gate holds the page still.
   const still = useStill();
 
@@ -107,8 +110,37 @@ export function Marquee({ children, speed = 60, direction = "left", gap = "3rem"
       let alive = true;
       document.fonts?.ready.then(() => alive && build());
 
-      const slow = () => tween && gsap.to(tween, { timeScale: 0, duration: 0.4, ease: "power2.out", overwrite: true });
-      const resume = () => tween && gsap.to(tween, { timeScale: 1, duration: 0.4, ease: "power2.out", overwrite: true });
+      let hovering = false;
+      const slow = () => {
+        hovering = true;
+        if (tween) gsap.to(tween, { timeScale: 0, duration: 0.4, ease: "power2.out", overwrite: true });
+      };
+      const resume = () => {
+        hovering = false;
+        if (tween) gsap.to(tween, { timeScale: 1, duration: 0.4, ease: "power2.out", overwrite: true });
+      };
+
+      // Run faster while the page scrolls, up to five times the speed, then ease back.
+      if (scrollBoost > 0) {
+        ScrollTrigger.create({
+          start: 0,
+          end: "max",
+          onUpdate: (self) => {
+            const row = tween;
+            if (!row || hovering || !visible) return;
+            const fast = 1 + Math.min((Math.abs(self.getVelocity()) / 1000) * scrollBoost, 4);
+            gsap.to(row, {
+              timeScale: fast,
+              duration: 0.2,
+              ease: "none",
+              overwrite: true,
+              onComplete: () => {
+                if (!hovering) gsap.to(row, { timeScale: 1, duration: 0.8, ease: "power2.out", overwrite: true });
+              },
+            });
+          },
+        });
+      }
       const canPause = pauseOnHover && hover;
       if (canPause) {
         root.addEventListener("pointerenter", slow);
@@ -130,7 +162,7 @@ export function Marquee({ children, speed = 60, direction = "left", gap = "3rem"
         originals.forEach((el) => (el.style.flexShrink = ""));
       };
     },
-    [speed, direction, gap, pauseOnHover, still],
+    [speed, direction, gap, pauseOnHover, scrollBoost, still],
   );
 
   return (

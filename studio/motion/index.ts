@@ -26,5 +26,9 @@ export { Carousel } from "./Carousel";
 export { Cursor } from "./Cursor";
 export { ImageTrail } from "./ImageTrail";
 export { Sound } from "./Sound";
+export { MarkerText } from "./MarkerText";
+export { SplitFlap } from "./SplitFlap";
+export { LightboxGrid } from "./LightboxGrid";
+export { ScrollIndex } from "./ScrollIndex";
 // The 3D blocks (ShaderHero, ShardScene, GlassScene, BlobHero) pull in three.js. Import them from their own files so pages that do not
 // use them do not ship it:  import { ShaderHero } from "@/motion/ShaderHero";

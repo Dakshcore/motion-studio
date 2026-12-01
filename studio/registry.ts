@@ -154,6 +154,45 @@ export const blocks: Block[] = [
     ],
   },
   {
+    slug: "marker-text",
+    name: "MarkerText",
+    group: "Type",
+    summary: "A hand-drawn underline, loop or highlighter band draws in on a word.",
+    useFor: "One word or short phrase in a headline that carries the point. Once or twice a page, not on every heading.",
+    usage: `import { MarkerText } from "@/motion";
+
+<h2>Roasted <MarkerText kind="circle">in house</MarkerText> every week.</h2>`,
+    props: [
+      ["children", "required", "The word or short phrase."],
+      ["kind", "underline", "underline, circle or highlight."],
+      ["color", "var(--accent)", "Any CSS colour. For highlight pick one the text still reads on."],
+      ["strokeWidth", "2", "Line thickness in px, for underline and circle."],
+      ["trigger", "scroll", "scroll or load."],
+      ["duration", "0.7", "Seconds the mark takes to draw."],
+      ["delay", "0", "Seconds before it starts."],
+    ],
+  },
+  {
+    slug: "split-flap",
+    name: "SplitFlap",
+    group: "Type",
+    summary: "Text flips into place character by character, like a departure board.",
+    useFor: "A short line that reads like a board: the special of the day, opening hours, a date. A monospace or wide face. Not a paragraph.",
+    usage: `import { SplitFlap } from "@/motion";
+
+<SplitFlap as="p" text="OPEN 7 TO 4" cellClassName="border border-line px-[0.18em] mx-[0.04em]" className="font-mono" />`,
+    props: [
+      ["text", "required", "The final text. Plain text."],
+      ["as", "span", "Tag to render."],
+      ["chars", "A to Z, 0 to 9", "Characters a cell flips through."],
+      ["flips", "6", "Characters shown before the final one."],
+      ["flipDuration", "0.09", "Seconds for one flip."],
+      ["stagger", "0.05", "Seconds between cells."],
+      ["trigger", "scroll", "scroll or load."],
+      ["cellClassName", "none", "Classes for each cell, such as a border to make tiles."],
+    ],
+  },
+  {
     slug: "char-reveal",
     name: "CharReveal",
     group: "Type",
@@ -471,6 +510,7 @@ export const blocks: Block[] = [
       ["direction", "left", "left or right."],
       ["gap", "3rem", "Space between items, any CSS length."],
       ["pauseOnHover", "true", "Slows to a stop under the pointer."],
+      ["scrollBoost", "0", "How much faster it runs while the page scrolls. 0 is off."],
       ["className", "none", "Extra classes for the outer box, such as a text size."],
     ],
   },
@@ -555,6 +595,49 @@ export const blocks: Block[] = [
       ["size", "28", "Width in px. The spotlight is ten times this."],
       ["hideNative", "false", "Hide the system pointer while it is active."],
       ["className", "none", "Extra classes for the cursor element."],
+    ],
+  },
+  {
+    slug: "lightbox-grid",
+    name: "LightboxGrid",
+    group: "Section",
+    summary: "A grid of pictures. A click opens one full size, with previous, next and close.",
+    useFor: "A gallery of the client's own photographs: the room, the food, finished work. Never stock or generated pictures passed off as theirs.",
+    usage: `import { LightboxGrid } from "@/motion";
+
+<LightboxGrid
+  label="Photos of the cafe"
+  items={[
+    { src: "/photos/bar.jpg", alt: "The bar at opening time", width: 1200, height: 1500 },
+    { src: "/photos/door.jpg", alt: "The front door", width: 1200, height: 1500, caption: "The door on Mill Street" },
+  ]}
+/>`,
+    props: [
+      ["items", "required", "src, alt, width, height, and optionally full (a larger file) and caption."],
+      ["label", "required", "Accessible name for the full view."],
+      ["gridClassName", "grid grid-cols-2 gap-3 md:grid-cols-3", "Columns and gaps."],
+      ["thumbClassName", "aspect-[4/5]", "Shape of each grid picture."],
+    ],
+  },
+  {
+    slug: "scroll-index",
+    name: "ScrollIndex",
+    group: "Scroll",
+    summary: "A rail of ticks at the edge of a long page. The current section's tick is longer and shows its name.",
+    useFor: "A long page with four or more named sections. Wide screens only by default. Each section needs an id.",
+    usage: `import { ScrollIndex } from "@/motion";
+
+<ScrollIndex
+  items={[
+    { id: "menu", label: "Menu" },
+    { id: "visit", label: "Visit" },
+  ]}
+/>`,
+    props: [
+      ["items", "required", "id and label per section."],
+      ["label", "On this page", "Accessible name for the rail."],
+      ["line", "0.4", "How far down the screen a section must reach to be current, 0 to 1."],
+      ["className", "fixed, right edge, lg and up", "Where the rail sits and its text colour."],
     ],
   },
   {

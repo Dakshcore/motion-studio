@@ -25,7 +25,8 @@
     "comments-import": "node scripts/preview.mjs import",
     "costs": "node scripts/costs.mjs",
     "handover": "node scripts/handover.mjs",
-    "platform": "node scripts/platform.mjs"
+    "platform": "node scripts/platform.mjs",
+    "neon-limit": "node scripts/neon-limit.mjs"
   },
   "devDependencies": {
     "axe-core": "^4.14.1",

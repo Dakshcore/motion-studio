@@ -30,5 +30,9 @@
   "Carousel": ["the slides: one image or one title and line of text each", "the label that names the carousel"],
   "Cursor": [],
   "Sound": [],
-  "ImageTrail": ["three to ten pictures, plus the heading or text shown over them"]
+  "ImageTrail": ["three to ten pictures, plus the heading or text shown over them"],
+  "MarkerText": ["the word or short phrase to mark, inside a line the client supplied"],
+  "SplitFlap": ["the line on the board, as supplied: a special, opening hours or a date"],
+  "LightboxGrid": ["the pictures, each with a description of what it shows, supplied by the client", "the label that names the gallery", "a caption per picture if there is one"],
+  "ScrollIndex": ["a short label for each section of the page"]
 }
