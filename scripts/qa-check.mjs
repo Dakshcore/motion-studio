@@ -28,6 +28,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { checkAccess } from "./qa-access.mjs";
 import { buildDir, cleanEnv, killTree, lockPrint, readJson, root, siteDir, siteRoutes, validName, writeJson } from "./lib.mjs";
 
 const MAX_OVERFLOW = 2;
@@ -43,7 +44,9 @@ const SETTLE_STEP = 500;
 function qaConfig() {
   const file = (readJson(path.join(root, "studio", "build-config.json"), {}) ?? {}).qa ?? {};
   const num = (v, fallback) => (Number.isFinite(v) && v > 0 ? v : fallback);
-  return { maxPassSeconds: num(file.maxPassSeconds, 300), parallel: Math.min(4, Math.round(num(file.parallel, 4))), maxRoutes: Math.round(num(file.maxRoutes, 8)) };
+  // a11y: "fail" (a serious WCAG fault fails the gate), "note" (advice only) or "off".
+  const a11y = ["fail", "note", "off"].includes(file.a11y) ? file.a11y : "fail";
+  return { maxPassSeconds: num(file.maxPassSeconds, 300), parallel: Math.min(4, Math.round(num(file.parallel, 4))), maxRoutes: Math.round(num(file.maxRoutes, 8)), a11y };
 }
 
 /** The "look" key of studio/build-config.json: which passes are cut into tiles, and how many. */
@@ -134,6 +137,18 @@ function findDesign(phone) {
 
   const h1 = [...document.querySelectorAll("h1")].filter(seen).length;
   if (h1 !== 1) out.push({ kind: "headings", block: "page", text: "the page has " + h1 + " h1 headings; it should have one" });
+
+  // A hero that misses its screen: the page opens and its h1 is not on it.
+  const firstH1 = [...document.querySelectorAll("h1")].find(seen);
+  if (firstH1 && box(firstH1).top >= vh) add("hero-fold", firstH1, "the h1 starts below the first screen" + (phone ? " of a phone" : "") + ": " + quote(firstH1));
+
+  // iOS Safari zooms the page when a field with text under 16px gets the focus.
+  if (phone) {
+    for (const el of document.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=submit]):not([type=button]), select, textarea")) {
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      if (seen(el) && size < 16) add("input-zoom", el, "a field with " + Math.round(size * 10) / 10 + "px text makes an iPhone zoom in when it is tapped (use 16px or more): <" + el.tagName.toLowerCase() + "> " + JSON.stringify(el.getAttribute("name") || el.getAttribute("placeholder") || ""));
+    }
+  }
 
   // Every element that holds text of its own, and every picture-like element.
   const texts = [];
@@ -446,7 +461,7 @@ async function realFrames() {
   }
 }
 
-async function runPass(browser, pass, url, out, { maxPassSeconds = 0, legacy = false } = {}) {
+async function runPass(browser, pass, url, out, { maxPassSeconds = 0, legacy = false, a11y = "fail" } = {}) {
   const context = await browser.newContext(pass.context);
   const page = await context.newPage();
   const began = Date.now();
@@ -544,6 +559,7 @@ async function runPass(browser, pass, url, out, { maxPassSeconds = 0, legacy = f
   // A pass that runs past qa.maxPassSeconds is cut off: closing its context ends whatever
   // step it is in.
   let over = false;
+  const faults = [];
   const limit = maxPassSeconds > 0 ? setTimeout(() => ((over = true), context.close().catch(() => {})), maxPassSeconds * 1000) : null;
   const changes = () => page.evaluate(() => window.__qaChanges ?? 0);
   try {
@@ -652,6 +668,16 @@ async function runPass(browser, pass, url, out, { maxPassSeconds = 0, legacy = f
     const shot = await cdp.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: full.width, height: full.height, scale: pass.scale ?? 1 } });
     fs.writeFileSync(path.join(out, result.screenshot), Buffer.from(shot.data, "base64"));
     await cdp.detach();
+    // After the picture, so nothing here can change it.
+    stage("access");
+    try {
+      const access = await checkAccess(page, pass, a11y);
+      result.a11y = access.a11y;
+      faults.push(...access.faults);
+      (result.design ??= []).push(...access.notes);
+    } catch (e) {
+      if (!over) (result.design ??= []).push({ kind: "notes-error", block: "page", text: "the accessibility check could not finish: " + String(e.message || e).split("\n")[0].slice(0, 200) });
+    }
   } catch (e) {
     if (!over) result.pageErrors.push(`The check could not finish: ${String(e.message || e).slice(0, 300)}`);
   }
@@ -670,6 +696,7 @@ async function runPass(browser, pass, url, out, { maxPassSeconds = 0, legacy = f
     ...result.pageErrors.map((e) => `page error: ${e}`),
     ...(result.overflowPx > MAX_OVERFLOW ? [`sideways overflow of ${result.overflowPx}px`] : []),
     ...result.hidden.map((h) => `hidden with reduced motion: <${h.tag}> "${h.text}" (${h.why})`),
+    ...faults.map((f) => f.text),
   ];
   // The same faults, each with the block it sits in ("page" when it is in none).
   const wideBlocks = [...new Set(result.wide.map((w) => w.block))];
@@ -684,6 +711,7 @@ async function runPass(browser, pass, url, out, { maxPassSeconds = 0, legacy = f
         }))
       : []),
     ...result.hidden.map((h) => ({ kind: "hidden", block: h.block ?? "page", text: `hidden with reduced motion: <${h.tag}> "${h.text}" (${h.why})` })),
+    ...faults,
   ];
   result.pass = result.failures.length === 0;
   return result;
@@ -733,7 +761,7 @@ export async function runGate({ url, out, site = "", routes = ["/"] }) {
   const worker = async () => {
     while (next < passes.length) {
       const n = next++;
-      results[n] = await runPass(browser, passes[n], url, out, { maxPassSeconds: config.maxPassSeconds, legacy });
+      results[n] = await runPass(browser, passes[n], url, out, { maxPassSeconds: config.maxPassSeconds, legacy, a11y: config.a11y });
     }
   };
   try {

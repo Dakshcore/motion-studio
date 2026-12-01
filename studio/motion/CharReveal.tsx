@@ -40,8 +40,9 @@ export function CharReveal({
         type: "words,chars",
         mask: "words",
         autoSplit: true,
-        // SplitText gives screen readers the whole text through aria-label on the element.
-        aria: "auto",
+        // On a heading SplitText gives screen readers the whole text through aria-label. Any
+        // other tag may not carry aria-label, so there the letters are left as plain text.
+        aria: /^H[1-6]$/.test(root.tagName) ? "auto" : "none",
         onSplit: (self) => {
           gsap.set(root, { visibility: "visible" });
           const scrub = trigger === "scrub";

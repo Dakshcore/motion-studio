@@ -40,7 +40,8 @@ const TOOLS = ["Read", "Glob", "Grep", "Bash(npm run build)", "Bash(npm run lint
 // Design defaults and the smallest-build rule. Ideas, in the studio's own words, from three
 // open projects (see AGENTS.md, "Design defaults"): scroll-craft by Nate Herk (MIT), unslop
 // by Damir Sokolovsky (CC BY 4.0, https://github.com/heydamir/unslop) and ponytail by
-// Dietrich Gebert (MIT).
+// Dietrich Gebert (MIT). Three more since: hallmark by Nutlope (MIT), the copywriting skill
+// in marketingskills by Corey Haines (MIT) and Vercel's web-interface-guidelines (MIT).
 const designDefaults = `Design defaults. Each of these makes a page look machine-made. Use one only when brief.md asks for it in words:
 - A grid of identical cards (icon, heading, one line of text) as the structure of the page, three equal feature columns, or a card inside a card. Vary the sizes, use two columns, or set plain type on space.
 - The same layout for two sections running, or more than two picture-one-side, text-other-side sections in a row.
@@ -52,7 +53,19 @@ const designDefaults = `Design defaults. Each of these makes a page look machine
 - A screenshot, dashboard or terminal faked from divs. A "trusted by" line, a star row or a row of avatars is a client fact: use a [CLIENT: ...] marker or leave it out.
 - Two names for one action. The button in the header and the one in the footer say the same words.
 - Pure black (#000), flat grey secondary text (tint it toward the page colour), more than two font families, or more than one accent colour.
-Also: leave more space above a heading than below it, keep body text at 4.5:1 contrast or better against its ground, and keep one corner radius scale across the page.`;
+- One word of a headline in the accent colour, an email sign-up box closing every page, or a first screen that pushes the h1 below the fold.
+- "It is not X, it is Y", and lists of three such as "no X, no Y, no Z". One or two short punchy lines on a page at most; the rest is plain.
+Also: leave more space above a heading than below it, keep body text at 4.5:1 contrast or better against its ground, and keep one corner radius scale across the page.
+
+Test every line of copy with three questions, and rewrite or cut a line that fails one: can the reader picture it, does the brief back it, and could a competitor not say the same words?
+
+The QA gate scans every page with axe-core and walks it with the Tab key. A serious accessibility fault fails the build, so:
+- Every link, button and field shows a clear ring under :focus-visible. Never "outline: none" without a replacement the eye can find.
+- Navigation is an <a> or next/link, an action is a <button>. No click handler on a div or a span.
+- Every field has a <label> tied to it, every picture has alt text (alt="" when it is decoration), and a button with only an icon has an aria-label. aria-label goes on links, buttons, fields, landmarks and pictures only, never on a p, a span or a div.
+- Fields use text of 16px or more, or an iPhone zooms the page on tap. Never switch off pinch zoom in the viewport setting.
+- List the properties in a transition (transform, opacity). Never "transition: all".
+- A form says "sent" only after the server answered. The ready-made contact form already does.`;
 
 const smallestBuild = `Write the least code that builds the whole brief:
 - Use a block from ./motion as it is before writing a component. Use a browser feature before a package: you cannot install packages.

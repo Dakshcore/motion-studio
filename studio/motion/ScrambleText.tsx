@@ -19,7 +19,8 @@ type Props = {
 /*
   Text that settles out of random characters, left to right (GSAP ScrambleTextPlugin).
   Best on short labels, numbers and nav links in a monospace or wide face, where changing
-  letters do not shift the line. Screen readers get the final text from aria-label.
+  letters do not shift the line. Screen readers get the final text from a hidden copy, never
+  the changing letters. (Not aria-label: it is not allowed on a span or a paragraph.)
 */
 export function ScrambleText({
   text,
@@ -59,8 +60,9 @@ export function ScrambleText({
   );
 
   return (
-    <Tag ref={ref} data-block="ScrambleText" data-final aria-label={text} className={className}>
+    <Tag ref={ref} data-block="ScrambleText" data-final className={className}>
       <span aria-hidden="true">{text}</span>
+      <span className="sr-only">{text}</span>
     </Tag>
   );
 }

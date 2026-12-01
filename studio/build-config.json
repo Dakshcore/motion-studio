@@ -18,6 +18,7 @@
     "animatedBlocks": []
   },
   "qa": {
+    "a11y": "fail",
     "maxPassSeconds": 300,
     "parallel": 4
   },

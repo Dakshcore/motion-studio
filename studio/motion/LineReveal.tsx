@@ -35,6 +35,8 @@ export function LineReveal({
         type: "lines",
         mask: "lines",
         autoSplit: true,
+        // No aria-label: it is not allowed on a paragraph, and whole lines read well as they are.
+        aria: "none",
         onSplit: (self) => {
           gsap.set(root, { visibility: "visible" });
           return gsap.from(self.lines, {

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Accessibility check: no faults</title>
+    <style>
+      body { margin: 0; padding: 40px; font: 18px/1.5 Arial, sans-serif; background: #f6f4ef; color: #1a1814; }
+      h1 { font-size: 40px; line-height: 1.1; margin: 0 0 32px; }
+      label { display: block; margin: 24px 0 8px; }
+      input, button { font: inherit; padding: 12px 16px; }
+      a { color: #1a1814; }
+      a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #0b57d0; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-block="Hero">
+        <h1>Joinery for old houses</h1>
+        <p>We repair sash windows, doors and stairs by hand, in oak.</p>
+        <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="40" alt="A sash window" />
+      </section>
+      <section data-block="Form">
+        <label for="email">Your email address</label>
+        <input id="email" type="email" name="email" autocomplete="email" />
+        <button type="button">Ask for a visit</button>
+        <p><a href="#work">See the work</a></p>
+      </section>
+    </main>
+  </body>
+</html>

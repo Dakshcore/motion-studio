@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Bad on purpose: one of every fault scripts/fixtures/a11y-check.mjs looks for. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Accessibility check: the faults</title>
+    <style>
+      body { margin: 0; padding: 40px; font: 18px/1.5 Arial, sans-serif; background: #ffffff; color: #1a1814; }
+      .spacer { height: 1400px; }
+      .faint { color: #bbbbbb; }
+      .bare:focus { outline: none; }
+      .ghost { opacity: 0; }
+      input { font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p>The page opens on this line, and the heading is far below it.</p>
+      <div class="spacer"></div>
+      <section data-block="Hero">
+        <h1>Joinery for old houses</h1>
+        <p class="faint">Grey text that is too faint to read on white.</p>
+        <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="40" />
+      </section>
+      <section data-block="Form">
+        <input type="text" name="email" />
+        <button type="button"></button>
+        <a class="bare" href="#one">A link with no focus ring</a>
+        <a class="ghost" href="#two">A link nobody can see</a>
+        <button type="button" id="trap">A button the Tab key cannot leave</button>
+        <a href="#three">A link after the trap</a>
+      </section>
+    </main>
+    <script>
+      document.getElementById("trap").addEventListener("keydown", (event) => {
+        if (event.key === "Tab") event.preventDefault();
+      });
+    </script>
+  </body>
+</html>

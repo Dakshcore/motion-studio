@@ -24,6 +24,8 @@ export function QuoteBlock({ quote, name, role, heading, label, className = "" }
         type: "lines",
         mask: "lines",
         autoSplit: true,
+        // No aria-label: it is not allowed on a paragraph, and whole lines read well as they are.
+        aria: "none",
         onSplit: (self) => {
           gsap.set(text, { visibility: "visible" });
           const tl = gsap.timeline({ scrollTrigger: { trigger: text, start: "top 85%", once: true } });
