@@ -1,0 +1,41 @@
+[
+  {
+    "id": "gid://shopify/Product/1",
+    "handle": "sample-product-one",
+    "title": "Sample product one",
+    "availableForSale": true,
+    "descriptionHtml": "<p>Stand-in text. It is shown until this site is connected to Shopify.</p><h2>A heading</h2><p>A second paragraph with <strong>bold text</strong>, so the product styles can be checked.</p><ul><li>First item</li><li>Second item</li></ul>",
+    "featuredImage": null,
+    "images": { "nodes": [] },
+    "priceRange": { "minVariantPrice": { "amount": "10.0", "currencyCode": "USD" }, "maxVariantPrice": { "amount": "20.0", "currencyCode": "USD" } },
+    "variants": {
+      "nodes": [
+        { "id": "gid://shopify/ProductVariant/11", "title": "Small", "availableForSale": true, "price": { "amount": "10.0", "currencyCode": "USD" } },
+        { "id": "gid://shopify/ProductVariant/12", "title": "Large", "availableForSale": true, "price": { "amount": "20.0", "currencyCode": "USD" } },
+        { "id": "gid://shopify/ProductVariant/13", "title": "Extra large", "availableForSale": false, "price": { "amount": "20.0", "currencyCode": "USD" } }
+      ]
+    }
+  },
+  {
+    "id": "gid://shopify/Product/2",
+    "handle": "sample-product-two",
+    "title": "Sample product two",
+    "availableForSale": true,
+    "descriptionHtml": "<p>Stand-in text. It is shown until this site is connected to Shopify.</p>",
+    "featuredImage": null,
+    "images": { "nodes": [] },
+    "priceRange": { "minVariantPrice": { "amount": "30.0", "currencyCode": "USD" }, "maxVariantPrice": { "amount": "30.0", "currencyCode": "USD" } },
+    "variants": { "nodes": [{ "id": "gid://shopify/ProductVariant/21", "title": "Default Title", "availableForSale": true, "price": { "amount": "30.0", "currencyCode": "USD" } }] }
+  },
+  {
+    "id": "gid://shopify/Product/3",
+    "handle": "sample-product-three",
+    "title": "Sample product three",
+    "availableForSale": false,
+    "descriptionHtml": "<p>Stand-in text. It is shown until this site is connected to Shopify.</p>",
+    "featuredImage": null,
+    "images": { "nodes": [] },
+    "priceRange": { "minVariantPrice": { "amount": "40.0", "currencyCode": "USD" }, "maxVariantPrice": { "amount": "40.0", "currencyCode": "USD" } },
+    "variants": { "nodes": [{ "id": "gid://shopify/ProductVariant/31", "title": "Default Title", "availableForSale": false, "price": { "amount": "40.0", "currencyCode": "USD" } }] }
+  }
+]

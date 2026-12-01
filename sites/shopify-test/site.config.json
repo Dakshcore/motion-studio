@@ -1,0 +1,11 @@
+{
+  "indexable": false,
+  "comments": false,
+  "platform": "shopify",
+  "shopify": {
+    "url": "https://vesna.mock.shop",
+    "imageHosts": [
+      "cdn.shopify.com"
+    ]
+  }
+}
