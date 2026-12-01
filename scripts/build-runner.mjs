@@ -37,12 +37,36 @@ const locks = path.join(root, "studio", "build-locks.json");
 
 const TOOLS = ["Read", "Glob", "Grep", "Bash(npm run build)", "Bash(npm run lint)"];
 
+// Design defaults and the smallest-build rule. Ideas, in the studio's own words, from three
+// open projects (see AGENTS.md, "Design defaults"): scroll-craft by Nate Herk (MIT), unslop
+// by Damir Sokolovsky (CC BY 4.0, https://github.com/heydamir/unslop) and ponytail by
+// Dietrich Gebert (MIT).
+const designDefaults = `Design defaults. Each of these makes a page look machine-made. Use one only when brief.md asks for it in words:
+- A grid of identical cards (icon, heading, one line of text) as the structure of the page, three equal feature columns, or a card inside a card. Vary the sizes, use two columns, or set plain type on space.
+- The same layout for two sections running, or more than two picture-one-side, text-other-side sections in a row.
+- A small label above every heading (one section in three at most), section counters such as "01 / 06" where the order tells the reader nothing, and "scroll" hints.
+- Gradient text, neon or coloured glows, violet-to-blue gradients, blurred colour blobs behind the content, and glass blur as decoration.
+- Emoji in place of icons, exclamation marks, em dashes in visible copy, and the words elevate, seamless, unleash, supercharge, revolutionize and next-gen.
+- A pill badge above the hero headline, more than two buttons in the hero, more than four pieces of text in the hero, or an h1 over three lines on a desktop.
+- A headline that would fit any business. Say what this client does, with the brief's own nouns.
+- A screenshot, dashboard or terminal faked from divs. A "trusted by" line, a star row or a row of avatars is a client fact: use a [CLIENT: ...] marker or leave it out.
+- Two names for one action. The button in the header and the one in the footer say the same words.
+- Pure black (#000), flat grey secondary text (tint it toward the page colour), more than two font families, or more than one accent colour.
+Also: leave more space above a heading than below it, keep body text at 4.5:1 contrast or better against its ground, and keep one corner radius scale across the page.`;
+
+const smallestBuild = `Write the least code that builds the whole brief:
+- Use a block from ./motion as it is before writing a component. Use a browser feature before a package: you cannot install packages.
+- No wrapper, option, config file, helper or "for later" code the brief does not need. No section the brief does not support.
+- Never cut to save code: accessibility (labels, focus, alt text, one h1), the reduced-motion rule, the data-block and data-final attributes, the contact form's protections, the security headers, or anything the brief asks for.`;
+
 const prompt = (site) => `Build this client site from brief.md. You are in the site's folder, sites/${site}, inside the motion-studio workspace.
 
 Read ../../AGENTS.md first and follow it from step 2 to step 4.
 - Where the brief says "not set", that is a design choice: choose something that fits the rest of the brief.
 - Where the brief says [CLIENT: ...], that is a fact only the client can give. Never make it up. Wherever the page needs that fact, write the same [CLIENT: ...] marker in the copy.
 - Set colours and type in app/globals.css and app/layout.tsx, then build app/page.tsx from the blocks in ./motion. Use the signature moment from the brief once.
+- Before any code, add a "Design direction" section to brief.md, eight lines at most: each colour as a hex value with its one job (ground, text, soft text, accent), the two fonts and what each is for, the spacing steps, the corner radius, and one sentence on the mood. Take it from the brief; where the brief is "not set", decide here, once. Then build every page from that section and do not drift from it. Do not copy a real company's look, name one as the model, or use its colours and fonts as a set.
+- Text over a video or a picture gets a dark-to-clear layer between it and the picture, strong enough that the text reads on the brightest frame.
 - Type: ../../studio/fonts.json lists the free fonts you may load with next/font/google, with exact import names and pairings. If the brief names fonts, use those. If it says "not set", pick the pairing that fits the brief instead of keeping the default. Load only the fonts the site uses, and keep the CSS variable names app/globals.css already reads.
 - Icons: lucide-react is installed. Import each icon by name (import { ArrowRight } from "lucide-react"). An icon with no text beside it needs an aria-label on its button or link; a decorative one gets aria-hidden. Never use an icon as a client's logo.
 - Contact form: only if the brief asks for one. Render the ready-made form (import { ContactForm } from "./contact/ContactForm") and restyle it to the site. Do not write another form, do not post to another website, and never write a key, an address or any secret into a file: the form reads its settings from the environment. Do not weaken the security headers in next.config.ts; to load something from another address, add that one address to the matching line.
@@ -56,6 +80,10 @@ Read ../../AGENTS.md first and follow it from step 2 to step 4.
 - The only commands you may run are exactly "npm run build" and "npm run lint", in this folder, with no cd. Every other command is blocked.
 - Run "npm run build" and "npm run lint" and fix problems until both pass. You cannot open a browser, so say that the motion was not checked by eye.
 - Last, replace the "Open items" list in brief.md with what is still a placeholder or a guess.
+
+${designDefaults}
+
+${smallestBuild}
 
 End with a short plain summary: what you built, which choices you made for "not set" answers, and what the owner should check.`;
 
@@ -116,6 +144,10 @@ Rules for this pass:
 - Do not change site.config.json, placeholders.json, review.json, app/robots.ts or the robots line in app/layout.tsx. Do not touch .studio-build. Do not deploy, commit, or install packages.
 - The only commands you may run are exactly "npm run build" and "npm run lint", in this folder, with no cd. Run both and fix problems until both pass.
 - You will not see the result of your changes. Say so, and keep each change small enough to be safe unseen.
+
+Where the pictures or the design notes show one of these, fix it, but only where the fix is small and safe unseen:
+
+${designDefaults}
 
 End with a short plain summary: what you saw in the pictures, what you changed and why, and what you left for the owner to judge.
 

@@ -490,6 +490,13 @@ function VideoHeroDemo() {
         </h1>
       </section>
       <Pad>Scroll away and it pauses</Pad>
+      <section className="relative flex h-[calc(100svh-var(--bar))] flex-col justify-end overflow-hidden px-5 pb-10 md:px-10">
+        <VideoHero src="/video/placeholder-loop.mp4" poster="/video/placeholder-poster.jpg" crossfade={1} />
+        <div className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-ground/85 to-transparent" />
+        <p className="wide relative max-w-[16ch] text-[clamp(2rem,6vw,6rem)] leading-[0.94] uppercase">
+          crossfade: the end dissolves into the start.
+        </p>
+      </section>
     </>
   );
 }

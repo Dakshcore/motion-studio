@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Design notes: every sign</title>
+    <style>
+      body { margin: 0; padding: 40px; font: 18px/1.5 Arial, sans-serif; background: #fff; color: #111; }
+      h1 { font-size: 64px; line-height: 1.1; max-width: 520px; margin: 0 0 32px; }
+      .gradient { background: linear-gradient(90deg, #7c3aed, #2563eb); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .faint { color: #aaaaaa; }
+      .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; list-style: none; padding: 0; }
+      .cards svg { width: 24px; height: 24px; }
+    </style>
+  </head>
+  <body>
+    <h1>A headline that goes on for far too long to fit in three lines on any desktop screen at this size</h1>
+    <h2 class="gradient">Gradient heading</h2>
+    <p id="dash">We plan the work — then we do it.</p>
+    <p id="hype">A seamless way to run your shop.</p>
+    <p id="emoji">Fast delivery 🚀</p>
+    <p class="faint">This grey text on white is too faint to read.</p>
+    <ul class="cards">
+      <li><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /></svg><h3>One</h3><p>First card text.</p></li>
+      <li><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /></svg><h3>Two</h3><p>Second card text.</p></li>
+      <li><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /></svg><h3>Three</h3><p>Third card text.</p></li>
+    </ul>
+  </body>
+</html>

@@ -16,7 +16,9 @@
 //   - with reduced motion: an h1, h2 or [data-final] element that is hidden.
 // Console errors and failed requests are written down but do not fail it.
 // Each pass also lists design notes (small text, empty stretches, thin cards, long lines,
-// small tap targets, heading count). They are advice: they never fail the gate.
+// small tap targets, heading count, low contrast on flat colour, a long h1, and signs of a
+// machine-made page: em dashes, hype words, emoji, gradient text, identical icon cards).
+// They are advice: they never fail the gate.
 // The passes named in "look.passes" of studio/build-config.json are also cut into picture
 // tiles (qa/look/) that a person or the build agent can open one at a time.
 // Output: one full-page screenshot per pass and report.json. Exit code 1 on failure.
@@ -174,6 +176,92 @@ function findDesign(phone) {
       if (inline || r.width === 0 || r.height === 0 || r.height >= 40) continue;
       add("tap-target", el, "a tap target only " + Math.round(r.height) + "px tall is hard to hit with a thumb (aim for 44): " + quote(el));
     }
+  }
+
+  // Signs of a page that was assembled, not designed. Read from the text and the computed
+  // styles only. The lists come from scroll-craft's refuse list and unslop's signs (see
+  // AGENTS.md, "Design defaults").
+  const hype = /\b(elevate[sd]?|seamless(ly)?|unleash(es|ed)?|supercharged?|revolutioni[sz](e|es|ed|ing)|next-gen)\b/i;
+  const emoji = /\p{Emoji_Presentation}/u;
+  for (const t of texts) {
+    const own = [...t.el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join(" ");
+    if (own.includes("—")) add("em-dash", t.el, "an em dash in the copy reads as machine-written (use a comma, a colon or a full stop): " + quote(t.el));
+    const word = own.match(hype);
+    if (word) add("hype-word", t.el, 'the word "' + word[0] + '" says nothing about the client (say what the thing does): ' + quote(t.el));
+    if (emoji.test(own)) add("emoji", t.el, "an emoji in the copy (use a lucide icon, or nothing): " + quote(t.el));
+    const st = getComputedStyle(t.el);
+    if ((st.webkitBackgroundClip === "text" || st.backgroundClip === "text") && st.backgroundImage.includes("gradient")) add("gradient-text", t.el, "gradient text (use one solid colour): " + quote(t.el));
+  }
+
+  const head = [...document.querySelectorAll("h1")].find(seen);
+  if (head) {
+    const st = getComputedStyle(head);
+    const rows = Math.round(head.getBoundingClientRect().height / (parseFloat(st.lineHeight) || parseFloat(st.fontSize) * 1.2));
+    const most = phone ? 4 : 3;
+    if (rows > most) add("headline", head, "the h1 runs to " + rows + " lines" + (phone ? " on a phone" : "") + " (aim for " + most + " or fewer: shorter words or smaller type): " + quote(head));
+  }
+
+  // Three or more siblings that are each one small icon, one heading and one paragraph.
+  const iconCard = (el) => {
+    const icons = [...el.querySelectorAll("svg, img")].filter((m) => {
+      const r = m.getBoundingClientRect();
+      return r.width > 0 && r.width <= 64 && r.height <= 64;
+    });
+    return icons.length === 1 && el.querySelectorAll("h2, h3, h4").length === 1 && el.querySelectorAll("p").length === 1;
+  };
+  for (const parent of document.body.querySelectorAll("ul, ol, div, section")) {
+    const kids = [...parent.children].filter(seen);
+    if (kids.length >= 3 && kids.every(iconCard)) add("same-cards", parent, kids.length + " identical icon, heading and text cards in a row are the most common machine-made layout (vary the sizes, or drop the icons): " + quote(kids[0]));
+  }
+
+  // Contrast of text on a flat colour. Text over a picture, a canvas, a gradient or anything
+  // see-through is left out: its ground cannot be read from the styles.
+  const dot = document.createElement("canvas");
+  dot.width = dot.height = 1;
+  const ink = dot.getContext("2d", { willReadFrequently: true });
+  const known = new Map();
+  const rgba = (colour) => {
+    if (!known.has(colour)) {
+      ink.clearRect(0, 0, 1, 1);
+      ink.fillStyle = "#000";
+      ink.fillStyle = colour;
+      ink.fillRect(0, 0, 1, 1);
+      const d = ink.getImageData(0, 0, 1, 1).data;
+      known.set(colour, [d[0], d[1], d[2], d[3] / 255]);
+    }
+    return known.get(colour);
+  };
+  const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3]));
+  const light = (c) => {
+    const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const pairs = new Set();
+  for (const t of texts) {
+    const st = getComputedStyle(t.el);
+    const fg = rgba(st.color);
+    if (fg[3] === 0 || st.mixBlendMode !== "normal" || st.textShadow !== "none") continue;
+    if (media.some((m) => !t.el.contains(m.el) && m.b.left < t.b.right && m.b.right > t.b.left && m.b.top < t.b.bottom && m.b.bottom > t.b.top)) continue;
+    const layers = [];
+    let flat = true;
+    for (let el = t.el; el; el = el.parentElement) {
+      const s = getComputedStyle(el);
+      if (s.backgroundImage !== "none" || parseFloat(s.opacity) < 1 || s.backdropFilter !== "none" || (el !== t.el && /^(fixed|absolute)$/.test(s.position))) flat = false;
+      if (!flat) break;
+      const bg = rgba(s.backgroundColor);
+      if (bg[3] > 0) layers.push(bg);
+      if (bg[3] === 1) break;
+    }
+    if (!flat) continue;
+    const ground = layers.reverse().reduce((under, layer) => over(layer, under), [255, 255, 255]);
+    const a = light(over(fg, ground));
+    const b = light(ground);
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const want = t.size >= 24 || (t.size >= 18.66 && parseInt(st.fontWeight, 10) >= 700) ? 3 : 4.5;
+    const pair = st.color + "|" + ground.map(Math.round).join(",");
+    if (ratio >= want || pairs.has(pair)) continue;
+    pairs.add(pair);
+    add("contrast", t.el, "text at " + Math.round(ratio * 10) / 10 + ":1 against its ground is hard to read (aim for " + want + ":1): <" + t.el.tagName.toLowerCase() + "> " + quote(t.el));
   }
 
   // Stretches of the page with nothing in them. Blocks much taller than the screen are
@@ -532,7 +620,7 @@ async function runPass(browser, pass, url, out, { maxPassSeconds = 0, legacy = f
     if (result.overflowPx > MAX_OVERFLOW) result.wide = await page.evaluate(findWide, MAX_OVERFLOW);
     await toTop();
     result.blocks = await page.evaluate(findBlocks);
-    result.design = await page.evaluate(findDesign, pass.id.startsWith("iphone")).catch(() => []);
+    result.design = await page.evaluate(findDesign, pass.id.startsWith("iphone")).catch((e) => [{ kind: "notes-error", block: "page", text: "the design notes could not be measured: " + String(e.message || e).split("\n")[0].slice(0, 200) }]);
     result.scrollY = await page.evaluate(() => window.scrollY);
     // End CSS transitions and finite CSS animations, and reset endless ones.
     await page.evaluate(() => {

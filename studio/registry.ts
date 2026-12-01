@@ -338,6 +338,7 @@ export const blocks: Block[] = [
       ["src", "required", "MP4, a clean loop, no sound. See the video spec in the file."],
       ["poster", "required", "Still image. Shown while loading and under reduced motion."],
       ["webm", "none", "Optional WebM version, tried first."],
+      ["crossfade", "0", "Seconds of dissolve from the end into the start, for a clip that does not loop cleanly. 1 is a good start."],
       ["className", "absolute inset-0", "Size and position."],
     ],
   },
