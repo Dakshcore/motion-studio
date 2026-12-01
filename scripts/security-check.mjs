@@ -16,7 +16,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import net from "node:net";
 import path from "node:path";
-import { buildDir, cleanEnv, git, killTree, readJson, root, siteDir, siteRoutes, validName, writeJson } from "./lib.mjs";
+import { buildDir, cleanEnv, git, killTree, lockPrint, readJson, root, siteDir, siteRoutes, validName, writeJson } from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const name = args.find((a) => !a.startsWith("--"));
@@ -324,6 +324,7 @@ try {
 }
 
 // ---------- 13, 14. updates and clean up ----------
+let audited = false;
 if (args.includes("--no-audit")) note("Updates", "Skipped (--no-audit).");
 else {
   const run = spawnSync("npm", ["audit", "--omit=dev", "--json", "-w", `sites/${name}`], { cwd: root, encoding: "utf8", shell: true, windowsHide: true, maxBuffer: 32 * 1024 * 1024 });
@@ -334,6 +335,7 @@ else {
   const counts = report?.metadata?.vulnerabilities;
   if (!counts) note("Updates", "The dependency lookup could not run (it needs the network). Not checked.");
   else {
+    audited = true;
     const named = Object.values(report.vulnerabilities ?? {})
       .filter((v) => ["high", "critical"].includes(v.severity))
       .map((v) => `${v.name} (${v.severity})`);
@@ -385,7 +387,7 @@ const count = (kind) => results.filter((r) => r.kind === kind).length;
 const ok = count("FAIL") === 0;
 // A site that has never been built by the studio or run through QA has no build folder yet.
 fs.mkdirSync(buildDir(name), { recursive: true });
-writeJson(path.join(buildDir(name), "security.json"), { site: name, checked: new Date().toISOString(), pass: ok, results });
+writeJson(path.join(buildDir(name), "security.json"), { site: name, checked: new Date().toISOString(), pass: ok, audit: audited, lock: lockPrint(name), results });
 console.log(`\n${count("pass")} pass, ${count("FAIL")} fail, ${count("note")} note, ${count("n/a")} not applicable`);
 console.log(`Security check: ${ok ? "pass" : "FAIL"}`);
 process.exit(ok ? 0 : 1);

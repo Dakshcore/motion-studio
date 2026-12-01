@@ -28,7 +28,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { buildDir, cleanEnv, head, lockPrint, readJson, root, siteDir, validName, writeJson } from "./lib.mjs";
+import { buildDir, cleanEnv, head, lockPrint, newestSource, readJson, root, securityProblem, siteDir, validName, writeJson } from "./lib.mjs";
 import { scan } from "./placeholders.mjs";
 import { PASSES, placeholders, qaReport, readOnly, readReview } from "./review-lib.mjs";
 import { platformProblem } from "./platform-lib.mjs";
@@ -84,25 +84,14 @@ if (!report) {
 } else {
   // The source must not be newer than the report. Same files and rule as publish.mjs.
   const checked = Date.parse(report.checked);
-  let newest = 0;
-  let newestFile = "";
-  const skipDirs = new Set([".next", ".studio-build", "node_modules", ".git", ".vercel", "out"]);
-  const skipFiles = new Set(["brief.md", "README.md", "review.json", "placeholders.json", "next-env.d.ts", "tsconfig.tsbuildinfo", ".gitignore"]);
-  const walk = (folder) => {
-    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
-      const file = path.join(folder, entry.name);
-      if (entry.isDirectory()) {
-        if (!skipDirs.has(entry.name)) walk(file);
-      } else if (entry.isFile() && !(folder === dir && skipFiles.has(entry.name))) {
-        const time = fs.statSync(file).mtimeMs;
-        if (time > newest) [newest, newestFile] = [time, path.relative(dir, file)];
-      }
-    }
-  };
-  walk(dir);
-  if (!Number.isFinite(checked) || newest > checked) reasons.push(`The site changed after its QA report (${newestFile}). Run: npm run qa -- ${name}`);
+  const newest = newestSource(dir);
+  if (!Number.isFinite(checked) || newest.time > checked) reasons.push(`The site changed after its QA report (${newest.file}). Run: npm run qa -- ${name}`);
   if ((report.lock ?? "") !== lockPrint(name)) reasons.push(`package-lock.json changed after the QA report. Run: npm run qa -- ${name}`);
 }
+
+// The security check: passed, with the package lookup, and newer than the source.
+const securityReason = securityProblem(name);
+if (securityReason) reasons.push(securityReason);
 
 // 3. Placeholders.
 if (!fs.existsSync(path.join(dir, "placeholders.json"))) reasons.push("placeholders.json is missing, so nothing says the client's content is complete.");
@@ -139,6 +128,8 @@ fs.cpSync(dir, target, {
     const rel = path.relative(dir, src);
     if (!rel) return true;
     if (ANY_EXCLUDED.has(path.basename(src))) return false;
+    // An env file holds the studio owner's own keys. It never goes to a client.
+    if (/^\.env(\..*)?$/.test(path.basename(src)) && !/\.(example|sample)$/.test(path.basename(src))) return false;
     if (!rel.includes(path.sep) && TOP_EXCLUDED.has(rel)) return false;
     return true;
   },

@@ -24,6 +24,7 @@ import { activeJob, enqueue, ensureWorker, markFinished, markRunning, myTurn } f
 import { syncPlaceholders } from "./placeholders.mjs";
 import { lookConfig, qaSite } from "./qa-check.mjs";
 import { visualCheck } from "./visual-diff.mjs";
+import { readGuarded, restoreGuarded } from "../studio/hooks/guarded.mjs";
 import { appendHistory, readOnly, readReview, scopeReport, setJobState, setStatus } from "./review-lib.mjs";
 
 const args = process.argv.slice(2);
@@ -82,7 +83,7 @@ Read ../../AGENTS.md first and follow it from step 2 to step 4.
 - Text over a video or a picture gets a dark-to-clear layer between it and the picture, strong enough that the text reads on the brightest frame.
 - Type: ../../studio/fonts.json lists the free fonts you may load with next/font/google, with exact import names and pairings. If the brief names fonts, use those. If it says "not set", pick the pairing that fits the brief instead of keeping the default. Load only the fonts the site uses, and keep the CSS variable names app/globals.css already reads.
 - Icons: lucide-react is installed. Import each icon by name (import { ArrowRight } from "lucide-react"). An icon with no text beside it needs an aria-label on its button or link; a decorative one gets aria-hidden. Never use an icon as a client's logo.
-- Contact form: only if the brief asks for one. Render the ready-made form (import { ContactForm } from "./contact/ContactForm") and restyle it to the site. Do not write another form, do not post to another website, and never write a key, an address or any secret into a file: the form reads its settings from the environment. Do not weaken the security headers in next.config.ts; to load something from another address, add that one address to the matching line.
+- Contact form: only if the brief asks for one. Render the ready-made form (import { ContactForm } from "./contact/ContactForm") and restyle it to the site. Do not write another form, do not post to another website, and never write a key, an address or any secret into a file: the form reads its settings from the environment. The security headers are in next.config.ts, which you cannot change. If the brief needs something loaded from another address (a video player, a map), leave it out, put a [CLIENT: allow <address> in next.config.ts] marker where it would go, and say so in your summary.
 - If the "Pages" line of the brief names more than one page, build each as its own route: app/<slug>/page.tsx, lowercase slug, no [dynamic] folders. Put the header and footer links in one shared component (components/SiteNav.tsx) that every page uses, with next/link. Every page has exactly one h1 and its own metadata title. Use the signature moment on the home page only. If the brief names one page or none, build one page.
 - ./motion/slots.json lists the content each block needs. If the brief does not supply a slot, either pick another block or write [CLIENT: what is needed] in that slot.
 - Write first-draft copy from what the brief says. No lorem ipsum. No invented names, numbers, prices, dates, addresses, client logos, awards or testimonials: use a [CLIENT: ...] marker for each of those.
@@ -135,7 +136,7 @@ Rules for this pass:
 - Do not add a block the page does not already use, unless a review note asks for one.
 - Keep the block rules: the final state is server-rendered, nothing animates under reduced motion, and only transform, opacity and clip-path are animated.
 - A placeholder may be filled only with real content that is written in brief.md or in a review note below. If the content is still missing, leave its [CLIENT: ...] marker exactly as it is and say so in your summary. Never make client facts up.
-- Do not change site.config.json, placeholders.json, review.json, app/robots.ts or the robots line in app/layout.tsx. Do not touch .studio-build. Do not deploy, commit, or install packages.
+- Do not change site.config.json, placeholders.json, review.json, package.json, next.config.ts, eslint.config.mjs, app/robots.ts or the robots line in app/layout.tsx. Do not add an .npmrc or a postcss config. Do not touch .studio-build. Do not deploy, commit, or install packages.
 - The only commands you may run are exactly "npm run build" and "npm run lint", in this folder, with no cd. Run both and fix problems until both pass.
 
 End with a short plain summary: for each flagged item, what you changed or why you left it.
@@ -154,7 +155,7 @@ Rules for this pass:
 - You may add one of the section blocks from ./motion (see ./motion/slots.json) when the page is thin and brief.md supports the content. Never invent client facts: a missing fact stays a [CLIENT: ...] marker.
 - Keep the block rules: the final state is server-rendered, nothing animates under reduced motion, and only transform, opacity and clip-path are animated.
 - A placeholder may be filled only with real content that is written in brief.md or in a review note below.
-- Do not change site.config.json, placeholders.json, review.json, app/robots.ts or the robots line in app/layout.tsx. Do not touch .studio-build. Do not deploy, commit, or install packages.
+- Do not change site.config.json, placeholders.json, review.json, package.json, next.config.ts, eslint.config.mjs, app/robots.ts or the robots line in app/layout.tsx. Do not add an .npmrc or a postcss config. Do not touch .studio-build. Do not deploy, commit, or install packages.
 - The only commands you may run are exactly "npm run build" and "npm run lint", in this folder, with no cd. Run both and fix problems until both pass.
 - You will not see the result of your changes. Say so, and keep each change small enough to be safe unseen.
 
@@ -391,6 +392,7 @@ let blocksUsed = [];
 let placeholders = [];
 let preCommit = "";
 let outside = [];
+let guardedChanged = [];
 let visual = null;
 let postCommit = "";
 let hasTiles = false;
@@ -417,7 +419,13 @@ try {
   if (pre) status.notes.push(`No pre-${kind} snapshot: ${pre}`);
   preCommit = head();
 
+  // The files that decide what the build commands run. The hooks stop the agent's edit
+  // tools from changing them. Code the agent wrote also runs during "npm run build", so
+  // whatever changed anyway is put back before QA builds the site again.
+  const guardedBefore = readGuarded(siteDir(name));
   const end = await runClaude();
+  guardedChanged = restoreGuarded(siteDir(name), guardedBefore);
+  if (guardedChanged.length) status.notes.push(`Put back after the run, because the build may not change them: ${guardedChanged.join(", ")}. Read the log before you trust this run.`);
   const result = end.result;
   const text = typeof result?.result === "string" ? result.result : "";
   const overBudget = /budget/i.test(String(result?.subtype ?? "")) || status.cost > config.maxCostUsd;
@@ -488,6 +496,7 @@ try {
     pre: preCommit,
     post: postCommit,
     outsideUncommitted: outside,
+    guardedChanged,
     state: status.state,
     reason: status.reason,
     blocksUsed,

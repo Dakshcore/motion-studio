@@ -19,7 +19,8 @@ const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^
 
 function sourceFiles(dir) {
   const out = [];
-  for (const sub of ["app", "components"]) {
+  // Copy can sit in lib/ or content/ as well as in the pages. A marker there must still block a publish.
+  for (const sub of ["app", "components", "lib", "content", "data", "src"]) {
     const start = path.join(dir, sub);
     if (!fs.existsSync(start)) continue;
     for (const entry of fs.readdirSync(start, { recursive: true, withFileTypes: true })) {

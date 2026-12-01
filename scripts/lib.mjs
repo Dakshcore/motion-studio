@@ -233,3 +233,46 @@ export function dirtyOutside(name) {
   if (r.status !== 0) return [];
   return r.stdout.split("\n").filter(Boolean).map((line) => `${line.slice(0, 2).trim()} ${line.slice(3)}`);
 }
+
+/**
+ * The newest file in a site folder that the build can read: { time, file }. Left out: what
+ * the build writes, and the records that are not part of the built site. Publish, handover
+ * and the security gate all judge "changed since" by this one rule.
+ */
+export function newestSource(dir) {
+  const skipDirs = new Set([".next", ".studio-build", "node_modules", ".git", ".vercel", "out"]);
+  const skipFiles = new Set(["brief.md", "README.md", "review.json", "placeholders.json", "next-env.d.ts", "tsconfig.tsbuildinfo", ".gitignore"]);
+  let time = 0;
+  let file = "";
+  const walk = (folder) => {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      const full = path.join(folder, entry.name);
+      if (entry.isDirectory()) {
+        if (!skipDirs.has(entry.name)) walk(full);
+      } else if (entry.isFile() && !(folder === dir && skipFiles.has(entry.name))) {
+        const modified = fs.statSync(full).mtimeMs;
+        if (modified > time) [time, file] = [modified, path.relative(dir, full)];
+      }
+    }
+  };
+  walk(dir);
+  return { time, file };
+}
+
+/**
+ * Why a site may not go out on its security check, or "" when it may. The check
+ * (npm run security) must have passed, must have looked up the packages, and must be newer
+ * than the site's source and the lockfile. Used by publish and handover.
+ */
+export function securityProblem(name) {
+  const again = `Run: npm run security -- ${name}`;
+  const result = readJson(path.join(buildDir(name), "security.json"));
+  if (!result) return `There is no security check. ${again}`;
+  if (result.pass !== true) return `The latest security check failed. Fix the site, then run: npm run security -- ${name}`;
+  if (result.audit !== true) return `The security check did not look up the packages (npm audit was skipped or could not run). ${again}`;
+  const checked = Date.parse(result.checked);
+  const newest = newestSource(siteDir(name));
+  if (!Number.isFinite(checked) || newest.time > checked) return `The site changed after its security check (${newest.file}). ${again}`;
+  if ((result.lock ?? "") !== lockPrint(name)) return `package-lock.json changed after the security check. ${again}`;
+  return "";
+}

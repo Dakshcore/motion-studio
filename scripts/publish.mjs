@@ -6,6 +6,8 @@
 //   1. --confirm is given.
 //   2. The latest QA report (sites/<name>/.studio-build/qa/report.json) passed, is not
 //      marked stale by a rollback, and the site's source has not changed since.
+//   2b. The security check (.studio-build/security.json) passed, looked up the packages
+//      with npm audit, and is newer than the site's source and the lockfile.
 //   3. placeholders.json exists, every entry is "resolved", and no [CLIENT: ...] marker is
 //      left in the source.
 //   4. review.json says "approved", with the time of the approval.
@@ -14,7 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { buildDir, lockPrint, readJson, siteDir, validName, writeJson } from "./lib.mjs";
+import { buildDir, lockPrint, newestSource, readJson, securityProblem, siteDir, validName, writeJson } from "./lib.mjs";
 import { syncPlaceholders } from "./placeholders.mjs";
 import { readReview, setStatus } from "./review-lib.mjs";
 import { platformProblem } from "./platform-lib.mjs";
@@ -63,26 +65,9 @@ if (!report) {
   reasons.push(`The latest QA report failed. Fix the site, then run: npm run qa -- ${name}`);
 } else {
   const checked = Date.parse(report.checked);
-  let newest = 0;
-  let newestFile = "";
-  // Every file in the site folder that the build can read. Left out: what the build writes,
-  // and the records that are not part of the built site.
-  const skipDirs = new Set([".next", ".studio-build", "node_modules", ".git", ".vercel", "out"]);
-  const skipFiles = new Set(["brief.md", "README.md", "review.json", "placeholders.json", "next-env.d.ts", "tsconfig.tsbuildinfo", ".gitignore"]);
-  const walk = (folder) => {
-    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
-      const file = path.join(folder, entry.name);
-      if (entry.isDirectory()) {
-        if (!skipDirs.has(entry.name)) walk(file);
-      } else if (entry.isFile() && !(folder === dir && skipFiles.has(entry.name))) {
-        const time = fs.statSync(file).mtimeMs;
-        if (time > newest) [newest, newestFile] = [time, path.relative(dir, file)];
-      }
-    }
-  };
-  walk(dir);
-  if (!Number.isFinite(checked) || newest > checked) {
-    reasons.push(`The site changed after its QA report (${newestFile}). Run: npm run qa -- ${name}`);
+  const newest = newestSource(dir);
+  if (!Number.isFinite(checked) || newest.time > checked) {
+    reasons.push(`The site changed after its QA report (${newest.file}). Run: npm run qa -- ${name}`);
   }
   // The root lockfile decides which versions the build installs. The report holds a print
   // of it as this site saw it; other sites' entries are left out of the print.
@@ -90,6 +75,10 @@ if (!report) {
     reasons.push(`package-lock.json changed after the QA report${report.lock ? "" : " (the report is from before this check existed)"}. Run: npm run qa -- ${name}`);
   }
 }
+
+// The security check: passed, with the package lookup, and newer than the source.
+const securityReason = securityProblem(name);
+if (securityReason) reasons.push(securityReason);
 
 // 3. Placeholders.
 if (!fs.existsSync(path.join(dir, "placeholders.json"))) {

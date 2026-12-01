@@ -7,10 +7,12 @@
 // understand is denied too.
 import fs from "node:fs";
 import path from "node:path";
+import { GUARDED } from "./guarded.mjs";
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 // Inside the site folder, but not the build's to change: its own log and status, and the
-// switch that lets search engines in.
+// switch that lets search engines in. guarded.mjs lists the files that are protected as well
+// because they decide what the build commands run.
 const PROTECTED = [".studio-build", "site.config.json", "review.json", "placeholders.json"];
 
 const deny = (reason) => {
@@ -62,5 +64,9 @@ if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
 }
 const top = relative.split(path.sep)[0];
 if (PROTECTED.includes(top)) deny(`${top} is managed by the studio and may not be changed by the build.`);
+// The files that decide what "npm run build" and "npm run lint" run, at the top of the folder.
+if (!relative.includes(path.sep) && GUARDED.test(top)) {
+  deny(`${top} decides what the build commands run, so the build may not change or create it. If the site needs a change there, say so in your summary for the owner.`);
+}
 
 process.exit(0);
